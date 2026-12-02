@@ -4,6 +4,6 @@
 {% block portal_intro %}Topluluğundaki insanları keşfet.{% endblock %}
 {% block portal_content %}
     <form method="get" class="filter-card"><label for="directory-query">Ad, şehir veya üniversite</label><input id="directory-query" name="q" value="{{ query }}" maxlength="100"><button class="btn" type="submit">Ara</button></form>
-    <div class="directory-grid">{% for member in page_obj %}<article class="card personal-record"><h2>{{ member.name }}</h2><p>{{ member.school }}</p><p>{{ member.city }}</p></article>{% empty %}<p class="empty-state">Aramana uygun bir profil bulunamadı.</p>{% endfor %}</div>
+    <div class="directory-grid">{% for member in page_obj %}<article class="card personal-record">{% if member.avatar_url %}<img class="profile-avatar" src="{{ member.avatar_url }}" alt="{{ member.name }} profil fotoğrafı" width="80" height="80" loading="lazy" referrerpolicy="no-referrer">{% endif %}<h2>{{ member.name }}</h2><p>{{ member.school }}</p><p>{{ member.city }}</p></article>{% empty %}<p class="empty-state">Aramana uygun bir profil bulunamadı.</p>{% endfor %}</div>
     {% include "partials/pagination.html" %}
 {% endblock %}

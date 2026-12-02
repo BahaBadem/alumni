@@ -2,7 +2,7 @@
 
 - **Proje** Alumni Portal (Alumni Management System)
 - **Son güncelleme** 2 Aralık 2026
-- **Doküman sürümü** v1.10.0 (Aktif hesapların temel portal erişimi)
+- **Doküman sürümü** v1.14.0 (Cloudinary profil fotoğrafları)
 - **Durum** Kayıt, oturum, yönetim paneli, kişisel sayfalar ve rol/sahiplik kontrolleri mevcut
 
 ---
@@ -54,6 +54,10 @@
 12. [Auth Middleware ve Erişim Sözleşmesi](#12-auth-middleware-ve-erişim-sözleşmesi)
 13. [Yönetim Paneli ve ADMIN Rolü](#13-yönetim-paneli-ve-admin-rolü)
 14. [Dinamik Navigasyon](#14-dinamik-navigasyon)
+15. [Kullanıcıya Özel Sayfalar](#15-kullanıcıya-özel-sayfalar)
+16. [Katmanlar ve Dış Servis Sınırı](#16-katmanlar-ve-dış-servis-sınırı)
+17. [Parola Sıfırlama ve E-posta Akışı](#17-parola-sıfırlama-ve-e-posta-akışı)
+18. [Cloudinary ve Profil Fotoğrafı](#18-cloudinary-ve-profil-fotoğrafı)
 
 ---
 
@@ -77,7 +81,7 @@ Mevcut şema önceki SQLite incelemesine dayanır. 2 Aralık 2026 güncellemesin
 
 ### 2.1. SQLite Veritabanı ve `core_userprofile` Verileri
 
-Yerel veritabanı (`db.sqlite3`) `core_userprofile`, `core_announcement`, `core_jobposting` ve `core_application` tablolarını içerir. Kullanıcı profilinin ilk şeması aşağıdadır; `0006_registration_accounts` ile eklenen hesap ve üyelik alanları Bölüm 4.3'te açıklanır.
+Yerel veritabanı (`db.sqlite3`) `core_userprofile`, `core_announcement`, `core_jobposting` ve `core_application` tablolarını içerir. Kullanıcı profilinin ilk şeması aşağıdadır; `0006_registration_accounts` ile eklenen hesap ve üyelik alanları Bölüm 4.3'te, `0008_profile_avatar` fotoğraf alanları Bölüm 18'de açıklanır.
 
 ```sql
 CREATE TABLE "core_userprofile" (
@@ -308,6 +312,8 @@ erDiagram
         int auth_user_id FK, UK "Nullable, Django hesabı"
         string requested_role "Boş veya STUDENT, ALUMNI, ACADEMIC"
         string membership_status "NONE, PENDING, APPROVED, REJECTED"
+        string avatar_url "Boş veya HTTPS görsel URL, max 500"
+        string avatar_public_id "Boş veya Cloudinary kaynak ID, max 255"
     }
 
     CORE_ANNOUNCEMENT {
@@ -371,6 +377,8 @@ Bu tablo mevcut SQLite veritabanında çalışmaktadır.
 | `auth_user_id` | `OneToOneField(settings.AUTH_USER_MODEL)` | `INTEGER` | `NULL, UNIQUE, ON DELETE SET_NULL` | Giriş hesabı; eski profillerde boş |
 | `requested_role` | `CharField(max_length=10, choices=MembershipRole.choices)` | `VARCHAR(10)` | `NOT NULL, BLANK` | Üyelik talebi; varsayılan boş, yetki vermez |
 | `membership_status` | `CharField(max_length=10, choices=MembershipStatus.choices)` | `VARCHAR(10)` | `NOT NULL` | Eski kayıtta `NONE`, yeni kayıtta `PENDING` |
+| `avatar_url` | `URLField(max_length=500, blank=True, default='')` | `VARCHAR(500)` | `NOT NULL, BLANK` | Profil fotoğrafının sunucuda üretilen HTTPS gösterim URL'si |
+| `avatar_public_id` | `CharField(max_length=255, blank=True, default='')` | `VARCHAR(255)` | `NOT NULL, BLANK` | Cloudinary kaynağının kullanıcıya bağlı ID'si |
 
 #### B. `core_announcement` (Duyuru Tablosu)
 
@@ -993,6 +1001,8 @@ Mevcut `UserProfileFactory` ve `UserProfileSeeder` yalnızca profil oluşturur; 
 
 Önceki 209 teste eklenen 8 temel erişim testiyle toplam **217 test geçti**. Eski CRUD testleri gerçek yönetici oturumlarıyla çalışır; kişisel testler aday/mezun/akademisyen hesaplarının erişimini, sahipliği ve gizliliği doğrular. PostgreSQL eşzamanlılık testi ve yönetici akışlarına ortak geçiş kısıtları ayrıca planlanmaktadır.
 
+Mailtrap Sandbox entegrasyonu için eklenen 19 adaptör/bildirim testiyle **236 test geçti**. Parola sıfırlama için eklenen 20 testle paket **256 testi**, Cloudinary için eklenen 20 testle güncel paket **276 testi** başarıyla tamamladı. Gerçek sağlayıcı bağlantıları bu otomatik testlerin dışında `send_test_email` ve `test_cloudinary` komutlarıyla doğrulanır.
+
 | Kriter | Açıklama | Durum |
 | :--- | :--- | :--- |
 | **Veri Korunumu** | `0005` sonrasında kayıtlar ve yabancı anahtarlar korundu mu? | ✅ **Dört domain tablosu SQLite üzerinde doğrulandı** |
@@ -1008,7 +1018,7 @@ Mevcut `UserProfileFactory` ve `UserProfileSeeder` yalnızca profil oluşturur; 
 | **Kalıcılık Testi** | Sunucu kapatılıp açıldığında girilen veriler veritabanında kalıyor mu? | ✅ **Kalıcı (SQLite & PostgreSQL ACID)** |
 | **Dokümantasyon** | İlan oluşturma ve güncelleme şemaları Swagger’da tanımlı mı? | ✅ **Doğrudan ve kullanıcıya bağlı rotalar belgelendi** |
 | **HTTP Hata Yönetimi** | Web ve API yanıtlarında 404 ile 5xx davranışları doğrulandı mı? | ✅ **Ortak web sayfaları, API JSON yanıtları ve durum kodları test edildi** |
-| **Regresyon Güvencesi** | Tüm birim ve entegrasyon testleri başarıyla geçiyor mu? | ✅ **217 test geçti; kayıt/üyelik, auth/CSRF, yönetim paneli ve navigasyon testleri dahil** |
+| **Regresyon Güvencesi** | Tüm birim ve entegrasyon testleri başarıyla geçiyor mu? | ✅ **276 test geçti; kayıt/üyelik, auth/CSRF, yönetim paneli, navigasyon, Mailtrap, parola sıfırlama ve Cloudinary testleri dahil** |
 
 ### Rol ve Yetki Kabul Kriterleri
 
@@ -1070,6 +1080,8 @@ Oturum kontrolü, veri döndürülmeden middleware'de yapılır. Oturumsuz Web y
 | Şifre / şifre tekrar | Eşleşmeli; Django şifre doğrulayıcıları uygulanır. Şifre hash olarak saklanır, hatalı formda tekrar gösterilmez. Göster/gizle düğmesi bulunur. |
 
 Yeni hesap aktiftir; profil `PENDING` durumundadır ve kullanıcıya otomatik grup/izin verilmez. E-posta doğrulama mesajı gönderilmez. Yönetici `/admin/core/userprofile/` ekranındaki onay/red eylemleriyle talebi değerlendirir; `core.approve_membership` izni gereklidir. Onay, istenen topluluk grubunu ekler; red gruba üyelik eklemez. Onaylanmış veya reddedilmiş talepler bu eylemlerle yeniden değerlendirilemez.
+
+Mailtrap etkinse `register_account`, hesap ve profil transaction'ı commit edildikten sonra `notification_service.send_welcome_email` çağrısını tetikler. Türkçe metin/HTML hoş geldin mesajı Sandbox kutusuna gönderilir; bu bildirim e-posta doğrulaması veya rol onayı sağlamaz. Transaction geri alınırsa callback çalışmaz. Sağlayıcı hatası mevcut hesap/profil kaydını geri almaz ve kullanıcıya gönderim başarılıymış gibi mesaj verilmez.
 
 `/login/` e-posta ve şifreyle oturum açar, `/logout/` yalnızca CSRF korumalı POST kabul eder. `/account/` yalnızca oturumdaki hesabın profilini ve üyelik durumunu gösterir. Kişisel sayfalarda rol/sahiplik; genel CRUD ve iş API’lerinde yönetici denetimi uygulanır.
 
@@ -1152,3 +1164,50 @@ Kişisel işlemleri `core/controllers/user_space_controller.py`, alan doğrulama
 Başka sahibin ID’si kişisel sorguda bulunmaz ve `404` döner. Rol veya gerekli profil yoksa `403` döner. Eski kişisel nested GET rotaları aynı kayıt sahipliğiyle yeni sayfalara yönlenir. Eski Web yazma işlemleri ve tüm iş API alias’ları yalnızca yöneticiye açıktır. Üye rehberinde doğum tarihi ve hesap bilgisi; başka adaylara ait başvurularda CV/ön yazı gösterilmez.
 
 `0007_announcement_owner` eski duyurulara otomatik sahip atamaz. Akademisyen kendi adı `author` metninde geçse bile eski kaydı sahiplenemez. Kişisel alan silme yerine yayından kaldırma, arşivleme ve geri çekme kullanır. 41 kişisel sayfa testi aktör, grup, sahiplik, özel alanlar, durum geçişleri, eski rota erişimi, yönetim API kısıtı, parola, CSRF ve rolü henüz onaylanmamış hesapların güvenli erişimini doğrular.
+
+---
+
+## 16. Katmanlar ve Dış Servis Sınırı
+
+[README.md](./README.md#mimari-tasarım-katmanlar-layers) katman sorumluluklarını ve mevcut uygulama sınırlarını açıklar. Duyuru, ilan ve başvuru işlemleri `core/services/` servislerinden ORM modellerine ulaşır. Kullanıcı CRUD controller'larında ve bazı kişisel listeleme işlemlerinde doğrudan ORM erişimi bulunur. Ayrı bir repository veya serializer paketi yoktur; API controller'ları model `to_dict()` metotlarıyla JSON yanıtlarını hazırlar. Bellek içi kullanıcı/duyuru modülleri eğitim ve test alternatifleridir.
+
+`core/services/` iş kurallarını ve transaction sınırlarını yönetir. `core/out_services/email_service.py` içindeki `MailtrapSandboxBackend`, Django mailer'ını Mailtrap Sandbox HTTPS API'sine bağlar. Alumni'nin `/api/...` uç noktaları gelen istemci isteklerini karşılar; dış servis adaptörü uygulamadan sağlayıcıya giden çağrıyı yönetir. Gelen API rotaları ve şemaları bu entegrasyonla değişmez.
+
+`MAILTRAP_ENABLED=True` iken `MAILERS['default']` bu adaptörü seçer. Token, sayısal kutu ID'si, zaman aşımı ve gönderen adresi ortam değişkenlerinden alınır. Ayar kapalıyken kayıt ve parola sıfırlama bildirimleri çalışmaz; varsayılan mailer konsol backend'idir. Gerçek token yalnızca Git dışında tutulan `.env` veya sunucu ortamında saklanır.
+
+Hoş geldin bildirimi `transaction.on_commit` ile tetiklenir. Adaptör sabit `sandbox.api.mailtrap.io` adresine tek POST isteği yapar; yönlendirme ve otomatik tekrar deneme yoktur. Gönderim aynı istek içinde senkrondur, varsayılan zaman aşımı 10 saniyedir. Sağlayıcı hataları `MailtrapError` ile özetlenir; kayıt bildirimi bu hatayı yakalayıp hesabı korur, token/alıcı/içerik loglamaz. Kalıcı kuyruk veya garantili teslim bulunmaz. Üyelik onayı/red ve başvurular henüz e-posta göndermez.
+
+`core/test_mailtrap.py`, adaptörü dış ağ kullanmadan ve kayıt bildirimini bellek içi mail backend'iyle doğrular. `python manage.py send_test_email` gerçek Sandbox bağlantısını kontrol eder. Entegrasyon tablo, alan, ilişki veya migration eklemez; ileride kalıcı gönderim kaydı ya da kuyruk tablosu gerekirse şema ve migration'lar ayrıca bu dokümana işlenmelidir.
+
+---
+
+## 17. Parola Sıfırlama ve E-posta Akışı
+
+Kayıt sonrası hoş geldin ve parola sıfırlama mesajları `notification_service` üzerinden metin/HTML şablonları ve aynı Mailtrap Sandbox backend'iyle gönderilir. Kayıt mesajı üyelik onayı veya e-posta doğrulaması sağlamaz. Sıfırlama talebi ise tek başına mevcut parolayı değiştirmez.
+
+| Rota | Davranış |
+| --- | --- |
+| `/password-reset/` | Anonim GET/POST; giriş ekranındaki Şifremi unuttum bağlantısından açılır. |
+| `/password-reset/done/` | Geçerli e-posta biçimindeki her talep için aynı yanıt; hesap varlığı açıklanmaz. |
+| `/reset/<uidb64>/<token>/` | Django token doğrulaması; token oturuma alınıp `set-password` adresinde yeni parola formu gösterilir. |
+| `/reset/done/` | Yenileme sonrası giriş bağlantısı; otomatik oturum açılmaz. |
+
+`core/services/password_reset_service.py` yalnızca aktif ve kullanılabilir parolası olan hesaplara bağlantı üretir. Normalize adres için 60 saniyelik cache aralığı uygulanır; cache anahtarı e-posta metni yerine anahtarlı hash içerir. Varsayılan bellek içi cache süreç kapsamındadır; çok worker için ortak cache gerekir. Bağlantının kökü istek başlıklarından değil `PUBLIC_SITE_URL` ayarından alınır. Token'lar Django'nun varsayılan üreticisiyle imzalanır; `PASSWORD_RESET_TIMEOUT=3600` ile bir saat geçerlidir ve parola değişince kullanılamaz.
+
+Formlar CSRF, Django parola doğrulayıcıları, şifre tekrarı ve 128 karakter üst sınırı uygular. Bağlantı kullanılırken hesabın aktif ve parolasının kullanılabilir olması yeniden kontrol edilir. Parola değişimi eski giriş oturumlarını geçersizleştirir. Token URL'leri istek loglarında gizlenir; sıfırlama sayfaları `no-store` ve `Referrer-Policy: no-referrer` kullanır.
+
+Sağlayıcı hatası talep ekranında hesap varlığını açıklamaz, teknik hata/token göstermez ve parolayı değiştirmez. Mevcut şema, hesap–profil ilişkisi ve roller korunur; yeni migration veya kalıcı reset tablosu yoktur. `core/test_password_reset.py` talep, e-posta, yenileme, zaman aşımı, tekrar kullanım, CSRF, güvenilir URL, pasif hesap ve eski oturum akışlarını kapsar. REST API sözleşmesi bu Web rotalarından etkilenmez.
+
+---
+
+## 18. Cloudinary ve Profil Fotoğrafı
+
+`0008_profile_avatar` mevcut `core_userprofile` tablosuna yalnızca `avatar_url` ve `avatar_public_id` alanlarını ekler. İkisi de boş metin varsayılanıyla gelir; eski profil ID'leri, hesap bağlantıları ve başvurular korunur. Yerel migration öncesinde SQLite yedeği alınmış, sonrasında mevcut 90 profilin temel alanları ve hesap bağlantılarının aynı kaldığı doğrulanmıştır. Fotoğraf dosyasının baytları veritabanında tutulmaz.
+
+`POST /account/profile/photo/` yükleme veya kaldırma yapar; aktif oturum, bağlı profil ve CSRF gerekir. Kullanıcı başka profil/hesap ID'si ya da kaynak ID göndererek sahipliği değiştiremez. Normal profil formunun alan listesi aynı kalır; avatar alanları bu formdan veya mevcut kullanıcı CRUD API'sinden düzenlenmez. Rehberin mevcut mezun görünürlük kuralları korunur.
+
+`avatar_service` dış yüklemeyi veritabanı kilidi almadan yapar, ardından yalnızca oturum hesabına bağlı profili satır kilidi altında günceller. Yeni kaynak `alumni/avatars/<hesap_id>/<uuid>` biçimindedir. Eski kaynak DB commit'inden sonra silinmeye çalışılır; yeni fotoğraf DB yazımı başarısız olursa temizleme denenir. Ağ işlemi ile DB transaction'ı ortak atomiklik sağlamaz; temizlik hataları hassas içerik olmadan loglanır ve kalıcı yeniden deneme kuyruğu bulunmaz.
+
+`core/out_services/cloudinary_service.py`, sabit Cloudinary HTTPS uç noktasına sunucuda SHA-256 imzası üreterek multipart yükleme ve `destroy` istekleri gönderir. API Secret yerel `.env` veya sunucu ortamında kalır. 5 MB sınırı, JPG/PNG/WebP başlangıç baytları ve sağlayıcının tam görüntü doğrulaması uygulanır. Dosya sunucuda 512×512 içine sığdırılır; URL 160×160 avatar gösterir. SVG, uzak dosya URL'si ve kullanıcı tarafından belirlenen kaynak yolu kabul edilmez. Silme adaptörü yalnızca ilgili hesabın avatar ad alanını kabul eder.
+
+Cloudinary görselleri herkese açık CDN URL'leriyle sunulur; yükleme formu bunu belirtir. Hesap ekranı, profil düzenleme ve mevcut kurallarla görünür mezun kartları fotoğrafı gösterir. `core/test_cloudinary.py` API sözleşmesi, hata yönetimi, boyut/biçim, sahiplik, CSRF ve temizleme davranışını doğrular. Gerçek sağlayıcı testi `python manage.py test_cloudinary` ile geçici PNG yükleyip silerek yapılır. Mevcut REST JSON sözleşmesi değişmez.

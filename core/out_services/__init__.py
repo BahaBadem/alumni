@@ -1,0 +1,1 @@
+"""Harici servislerin API adaptörleri."""

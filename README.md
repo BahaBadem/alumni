@@ -6,7 +6,7 @@
 [![Docker](https://img.shields.io/badge/Container-Docker%20%26%20Compose-2496ED.svg?logo=docker&logoColor=white)](https://www.docker.com/)
 [![API Spec](https://img.shields.io/badge/OpenAPI-3.0.0-85EA2D.svg?logo=openapi-initiative&logoColor=black)](./swagger.json)
 [![DDD Spec](https://img.shields.io/badge/Architecture-Domain--Driven%20Design%20(DDD)-7c3aed.svg)](./ddd.md)
-[![Tests](https://img.shields.io/badge/Tests-Passing%20(217%2F217)-brightgreen.svg)](#-test-ve-kalite-güvencesi)
+[![Tests](https://img.shields.io/badge/Tests-Passing%20(276%2F276)-brightgreen.svg)](#-test-ve-kalite-güvencesi)
 
 > **Web Programlama (Web Programming)** dersi kapsamında geliştirilen; mezunlar, öğrenciler ve üniversite yönetimi arasında köprü kurmayı hedefleyen modern, modüler, veritabanı destekli ve yüksek standartlı bir **Mezun Yönetim Portalı** (Alumni Management Platform).
 
@@ -18,14 +18,20 @@
 - [Marka ve Arayüz Rehberleri](#marka-ve-arayüz-rehberleri)
 - [Auth (Kimlik Doğrulama ve Yetkilendirme)](#auth-kimlik-doğrulama-ve-yetkilendirme)
   - [Kayıt ve Hesap Yönetimi](#kayıt-ve-hesap-yönetimi)
+  - [Parola Sıfırlama ve E-posta Bildirimleri](#parola-sıfırlama-ve-e-posta-bildirimleri)
   - [Yönetim Paneli](#yönetim-paneli)
   - [Kullanıcıya Özel Sayfalar](#kullanıcıya-özel-sayfalar)
   - [Rollere Göre Dinamik Navigasyon](#rollere-göre-dinamik-navigasyon)
   - [Auth Middleware](#auth-middleware)
   - [Auth Kaynakları ve Testleri](#auth-kaynakları-ve-testleri)
-- [🏛️ Mimari Tasarım: Django MVT'den Temiz MVC'ye](#-mimari-tasarım-django-mvtden-temiz-mvcyeye)
+- [Mimari Tasarım: Katmanlar (Layers)](#mimari-tasarım-katmanlar-layers)
   - [Sorumlulukların Ayrımı (Separation of Concerns - SoC)](#sorumlulukların-ayrımı-separation-of-concerns---soc)
   - [Katmanlı Mimari Şeması](#katmanlı-mimari-şeması)
+  - [Bir API isteğinin Katmanlardaki Akışı](#bir-api-isteğinin-katmanlardaki-akışı)
+- [Out Services (Dış Servis Entegrasyonları)](#out-services-dış-servis-entegrasyonları)
+  - [Gelen API ve Dış Servis Ayrımı](#gelen-api-ve-dış-servis-ayrımı)
+  - [Mailtrap Sandbox Entegrasyonu](#mailtrap-sandbox-entegrasyonu)
+  - [Cloudinary Profil Fotoğrafları](#cloudinary-profil-fotoğrafları)
 - [📂 Proje Dizin Yapısı](#-proje-dizin-yapısı)
 - [🛠️ Teknoloji Yığını](#️-teknoloji-yığını)
 - [✨ Temel Özellikler](#-temel-özellikler)
@@ -70,8 +76,13 @@ Kimlik doğrulama aktif oturumu, yetkilendirme ise gerçek Django grup üyeliği
 | `/register/` | GET / POST | Kayıt formu; geçerli gönderimde hesap ve profil oluşturulur, üyelik talebi onaya alınır ve oturum açılır. |
 | `/login/` | GET / POST | E-posta veya kullanıcı adı ve şifreyle giriş; güvenli `next` adresine, yoksa `/account/` sayfasına yönlendirme. |
 | `/logout/` | POST | CSRF doğrulamasıyla oturumu kapatır ve ana sayfaya yönlendirir; GET `405` döndürür. |
+| `/password-reset/` | GET / POST | Anonim kullanıcı e-posta adresiyle sıfırlama bağlantısı ister. |
+| `/password-reset/done/` | GET | Hesap varlığını açıklamayan ortak bilgilendirme sayfası. |
+| `/reset/<uidb64>/<token>/` | GET / POST | Süreli bağlantıyı doğrular, token'ı oturuma alıp `/set-password/` adresine yönlendirir ve yeni parolayı kaydeder. |
+| `/reset/done/` | GET | Parola yenileme tamamlandı; kullanıcı yeni parolasıyla giriş yapar. |
 | `/account/` | GET | Oturumdaki hesabın özeti ve üyelik durumu. |
 | `/account/profile/` | GET / POST | Kendi profilini tamamlama veya düzenleme; rol ve hesap bağlantısı değiştirilemez. |
+| `/account/profile/photo/` | POST | Oturumdaki hesaba ait profil fotoğrafını yükleme veya kaldırma; CSRF gerekir. |
 | `/account/security/` | GET / POST | Mevcut şifre, yeni şifre ve tekrarıyla şifre değiştirme; başarılı işlemde mevcut oturum korunur. |
 | `/admin/` | GET; yönetim formlarında POST | Aktif staff `ADMIN` veya staff superuser için yönetim paneli; ek model izinleri uygulanır. |
 
@@ -83,6 +94,8 @@ Kayıtta öğrenci/mezun/akademisyen seçimi üyelik talebidir. Hesap ve profil 
 
 Yeni üyelik `PENDING` durumundadır; yönetici kararıyla `APPROVED` veya `REJECTED` olur. Giriş yapan her aktif hesap, rolü henüz onaylanmamış olsa da yayındaki duyuruları, sınırlı mezun rehberini ve açık ilanları görebilir; kendi profilini/şifresini yönetebilir ve profilini tamamladıktan sonra kendi adına başvuru yapabilir. İlan ve duyuru yayınlama yetkileri gerçek grup üyeliği gerektirir. Eski, hesaba bağlanmamış profiller isim veya okul eşleşmesiyle otomatik sahiplenilmez.
 
+Mailtrap etkinse başarılı kayıt transaction'ının commit edilmesinden sonra Türkçe metin ve HTML hoş geldin e-postası Sandbox kutusuna gönderilir. Bu bir bilgilendirme mesajıdır; e-posta doğrulaması veya üyelik onayı vermez. Gönderim başarısız olursa hesap ve profil korunur. Ayarlar ve test komutu [Mailtrap Sandbox Entegrasyonu](#mailtrap-sandbox-entegrasyonu) bölümündedir.
+
 Kayıtta e-posta boşluklardan temizlenip küçük harfe çevrilir ve mevcut hesaplarda büyük/küçük harf duyarsız mükerrerlik kontrolü yapılır. Gelecekteki doğum tarihi ve eşleşmeyen şifreler reddedilir. Django parola doğrulayıcıları en az 8 karakter, kişisel bilgilere benzememe, yaygın parola ve yalnızca rakam kontrolü uygular. Devre dışı bırakılmış hesaplar giriş yapamaz ve korumalı sayfalara erişemez.
 
 `0006_registration_accounts` migration'ı eski profil ID'lerini ve ilişkili kayıtları korur. Yeni kurulumda `python manage.py migrate` yeterlidir. Alan kuralları ve akış ayrıntıları [ddd.md](./ddd.md#11-kayıt-ve-üyelik-akışı) içinde bulunur.
@@ -91,6 +104,23 @@ Kayıt ve üyelik testleri:
 
 ```bash
 python manage.py test core.test_registration
+```
+
+### Parola Sıfırlama ve E-posta Bildirimleri
+
+Mailtrap etkin olduğunda yeni kayıtlar **hoş geldin e-postası**, giriş ekranındaki **Şifremi unuttum** bağlantısı ise **parola sıfırlama e-postası** üretir. Her iki mesajın metin ve HTML sürümleri aynı Sandbox adaptöründen gönderilir. Mevcut Sandbox yapılandırmasında mesajlar Mailtrap test kutusunda görüntülenir.
+
+1. `/password-reset/` ekranına hesabın e-posta adresi girilir. Geçerli biçimdeki bütün talepler aynı bilgilendirme ekranına yönlenir; adresin kayıtlı olup olmadığı açıklanmaz.
+2. Yalnızca aktif ve kullanılabilir parolası olan hesaplara bağlantı gönderilir. Aynı normalize adres için 60 saniyelik gönderim aralığı uygulanır. Varsayılan bellek içi cache bu aralığı uygulama süreci içinde tutar; birden fazla worker için ortak cache gerekir.
+3. Bağlantı Django'nun imzalı token mekanizmasını kullanır ve **1 saat** geçerlidir (`PASSWORD_RESET_TIMEOUT=3600`). Adresin kökü istek `Host` başlığından değil, `.env` içindeki **`PUBLIC_SITE_URL`** ayarından alınır. Yerelde `http://127.0.0.1:8000`, canlı ortamda sitenin gerçek HTTPS adresi kullanılmalıdır.
+4. Geçerli token önce oturuma alınır; form URL'sinde token yerine `set-password` görünür. Yeni şifre ve tekrarı Django parola kurallarıyla doğrulanır. Şifre değişince önceki bağlantı kullanılamaz, önceki giriş oturumları geçersizleşir; otomatik giriş yapılmaz.
+
+Talep ve yeni parola formları CSRF korumalıdır. Sayfalar önbelleğe alınmaz ve `Referrer-Policy: no-referrer` kullanır; sıfırlama URL'sinin kullanıcı/token bölümleri uygulama ve Django istek loglarında gizlenir. Sağlayıcı hatasında kullanıcıya token veya teknik hata gösterilmez ve mevcut parola değişmez. Sadece bağlantı istemek parolayı değiştirmez.
+
+Akışın kaynakları [password_reset_controller.py](./core/controllers/password_reset_controller.py), [password_reset_service.py](./core/services/password_reset_service.py), [notification_service.py](./core/services/notification_service.py) ve [parola sıfırlama testleridir](./core/test_password_reset.py).
+
+```bash
+python manage.py test core.test_password_reset core.test_mailtrap core.test_registration
 ```
 
 ### Yönetim Paneli
@@ -115,6 +145,7 @@ Hesap alanı mevcut portal tasarımını kullanır; menü gerçek Django gruplar
 | --- | --- | --- |
 | Hesabım | `/account/` | Kendi profil ve üyelik bilgileri, rolüne uygun kişisel sayılar ve son başvurular. |
 | Profilim | `/account/profile/` | Aktif hesap kendi adını, doğum tarihini, şehrini ve okulunu günceller; rol/e-posta/hesap bağlantısı değiştirilemez. |
+| Profil fotoğrafım | `/account/profile/photo/` | Profilim ekranındaki ayrı formdan JPG/PNG/WebP yükleme veya mevcut fotoğrafı kaldırma; en fazla 5 MB. |
 | Güvenlik | `/account/security/` | Mevcut şifreyle doğrulama, yeni şifre/tekrar; başarılı değişiklikte oturum korunur. |
 | Başvurularım | `/account/applications/` | Profiline bağlı aktif hesap: kendi başvuruları, durum filtresi, beklemedeyken CV/ön yazı düzenleme ve izinli geri çekme. |
 | İlanlarım | `/account/jobs/` | `ALUMNI`: ilan oluşturma, kendi ilanını düzenleme/yayından kaldırma, gelen başvuruları değerlendirme. |
@@ -187,6 +218,8 @@ python manage.py test core.test_auth_middleware
 | --- | --- |
 | Kayıt ve giriş formları, parola/alan doğrulaması | [core/forms.py](./core/forms.py) |
 | Hesap oluşturma ve üyelik onayı | [registration_service.py](./core/services/registration_service.py), [auth_controller.py](./core/controllers/auth_controller.py) |
+| Parola sıfırlama, süreli token ve güvenilir bağlantı kökü | [password_reset_controller.py](./core/controllers/password_reset_controller.py), [password_reset_service.py](./core/services/password_reset_service.py) |
+| Hoş geldin ve parola sıfırlama e-postaları | [notification_service.py](./core/services/notification_service.py), [email_service.py](./core/out_services/email_service.py) |
 | Oturum, yönetim API erişimi ve CSRF hata yanıtları | [core/middleware.py](./core/middleware.py), [core/settings.py](./core/settings.py) |
 | Yönetici rolü ve panel erişimi | [admin_service.py](./core/services/admin_service.py), [admin_site.py](./core/admin_site.py) |
 | Kişisel işlemlerde rol ve kayıt sahipliği | [user_space_service.py](./core/services/user_space_service.py) |
@@ -195,80 +228,151 @@ python manage.py test core.test_auth_middleware
 Auth ile ilgili testleri birlikte çalıştırmak için:
 
 ```bash
-python manage.py test core.test_registration core.test_auth_middleware core.test_admin_panel core.test_navigation core.test_user_space
+python manage.py test core.test_registration core.test_password_reset core.test_auth_middleware core.test_admin_panel core.test_navigation core.test_user_space
 ```
 
 Bu paket kayıt/üyelik onayı, giriş/çıkış, anonim ve pasif hesap erişimi, CSRF, yönetici izinleri, dinamik menüler, profil/şifre işlemleri ve kullanıcılar arası kayıt erişimini kapsar. Tüm proje testleri için `python manage.py test` kullanılır.
 
 ---
 
-## 🏛️ Mimari Tasarım: Django MVT'den Temiz MVC'ye
+## Mimari Tasarım: Katmanlar (Layers)
 
-Geleneksel Django projeleri `views.py` dosyalarında aşırı kod birikmesine (*Fat Views anti-pattern*) yol açabilir. Projemizde kurumsal standartlarda **Temiz MVC (Model-View-Controller)** ve **Servis Katmanı (Service Layer)** uygulanmıştır:
-
-```mermaid
-flowchart TD
-    subgraph ClientLayer ["1. İstemci Katmanı (Client Layer)"]
-        Browser["Tarayıcı (Web Arayüzü)"]
-        ApiClient["REST İstemcisi (Mobil / Swagger / Postman)"]
-    end
-
-    subgraph ControllerLayer ["2. Controller / Yönlendirme Katmanı"]
-        Urls["URL Router (core/urls.py)"]
-        WebControllers["Web controller’ları"]
-        ApiControllers["API controller’ları"]
-    end
-
-    subgraph ServiceLayer ["3. İş Mantığı / Servis Katmanı (Domain Logic)"]
-        UserServices["User Services (core/user.py & in-memory)"]
-        DomainServices["Duyuru, ilan ve başvuru servisleri (core/services/)"]
-    end
-
-    subgraph ModelLayer ["4. Model / Veri Katmanı (Data Access Layer)"]
-        ORMModels["Django ORM (UserProfile, Announcement, JobPosting, Application)"]
-        Database[("Veritabanı: SQLite3 / PostgreSQL 16")]
-        Factories["Factories & Seeders (core/database/)"]
-    end
-
-    subgraph PresentationLayer ["5. View / Sunum Katmanı (Presentation)"]
-        Templates["HTML Şablonları (templates/*.html)"]
-        Serializers["JSON DTOs & Serializers"]
-    end
-
-    Browser -->|HTTP GET/POST| Urls
-    ApiClient -->|HTTP REST İstekleri| Urls
-
-    Urls --> WebControllers
-    Urls --> ApiControllers
-
-    WebControllers -->|İş İstekleri| DomainServices
-    WebControllers -->|İş İstekleri| UserServices
-    ApiControllers -->|İş İstekleri| DomainServices
-    ApiControllers -->|İş İstekleri| UserServices
-
-    DomainServices -->|ORM / SQL| ORMModels
-    UserServices -->|ORM / SQL| ORMModels
-    Factories -.->|Veri Tohumlama| ORMModels
-    ORMModels <--> Database
-
-    WebControllers -->|Context Data| Templates
-    ApiControllers -->|DTO Data| Serializers
-
-    Templates --> Middleware["Yanıt middleware’i (404, 5xx ve istek logger’ı)"]
-    Serializers --> Middleware
-    Middleware -->|HTML yanıt| Browser
-    Middleware -->|JSON yanıt| ApiClient
-```
+Django'nun **MVT (Model–View–Template)** yapısı projede controller ve servis modülleriyle düzenlenir. Django view'ları HTTP isteğini karşılayan controller görevini, template'ler HTML sunumunu üstlenir. **Layers**, bu yapıda her dosyanın hangi sorumluluğu taşıdığını ifade eder; katmanlar aynı Django uygulaması içinde çalışır.
 
 ### Sorumlulukların Ayrımı (Separation of Concerns - SoC)
 
-| Klasik MVC | Django Karşılığı | Projedeki Konumu | Sorumluluk ve İlkeler |
-| :--- | :--- | :--- | :--- |
-| **Model (M)** | Model | `core/models.py` | Kullanıcı, duyuru, iş ilanı ve başvuru modelleri ile ORM kısıtları ve indeksler. |
-| **View (V)** | Template & DTO | `templates/` & JSON DTO | **Sunum Katmanı:** HTML şablonları veya REST JSON DTO yanıtlarının hazırlanması. |
-| **Controller (C)** | View & Controller | `core/controllers/` | **İstek Karşılama & Orkestrasyon:** HTTP fiillerini karşılar, yetkilendirmeyi ve servis çağrılarını yönetir. |
-| **Service Layer** | Business Logic | `core/services/` | **İş Mantığı (Domain):** Validasyonlar, filtreleme algoritmaları, ACID transaction yönetimi (*Skinny Controller, Rich Service*). |
-| **Middleware** | Middleware | `core/middleware.py` | Web ve API hata yanıtları ile tamamlanan isteklerin kaydı. |
+| Katman / bileşen | Projedeki konumu | Sorumluluk |
+| --- | --- | --- |
+| **Sunum (Presentation)** | `templates/`, `static/portal/`, API controller'larının `JsonResponse` çıktıları | Web için HTML/CSS/JavaScript, API için JSON yanıtı sunar. Model verileri mevcut `to_dict()` metotlarıyla sözlüğe çevrilir; ayrı bir serializer paketi bulunmaz. |
+| **Yönlendirme (Routing)** | `core/urls.py`, `core/controllers/*_urls.py`, `core/views.py` | URL'leri ilgili view/controller'a bağlar. Aktif rotaların merkezi `core/urls.py` dosyasıdır; `core/views.py` yardımcı view'ları ve kullanıcı CRUD köprülerini içerir. |
+| **Controller (HTTP)** | `core/controllers/` | HTTP yöntemini ve istek verisini işler, form/servis çağrılarını yapar, sonucu HTML veya JSON'a ve uygun HTTP durum koduna dönüştürür. Web ve API controller'ları ayrıdır. |
+| **Form ve girdi doğrulama** | `core/forms.py`, `core/account_forms.py`, controller'lardaki JSON ayrıştırıcıları | Form alanlarını ve giriş verisini doğrular; kullanıcıya alan hatalarını gösterir. İş kuralları servislerde ve modellerde de uygulanır. |
+| **İş mantığı (Service / Application)** | `core/services/` | Duyuru, ilan, başvuru, kayıt/üyelik, yönetici rolü, kişisel kayıt sahipliği ve navigasyon işlemlerini yürütür. Gerekli işlemlerde `transaction.atomic()` kullanır. |
+| **Model ve veri erişimi (Data / Persistence)** | `core/models.py`, `core/migrations/`, `core/database/` | ORM modellerini, ilişkileri ve kısıtları tanımlar. SQLite/PostgreSQL erişimi Django ORM ile yapılır; factory/seeder modülleri geliştirme verisi üretir. Ayrı bir repository katmanı yoktur. |
+| **Ortak altyapı (Cross-cutting)** | `core/middleware.py`, `core/settings.py`, `core/controllers/portal_access.py` | Oturum, yönetim API yetkisi, CSRF, üye/yönetici görünüm seçimi, hata yanıtları, istek kaydı ve ortam yapılandırmasını yönetir. |
+| **Dış servis adaptörleri (Out Services)** | `core/out_services/email_service.py`, `core/out_services/cloudinary_service.py` | Mailtrap Sandbox e-postalarını ve Cloudinary imzalı fotoğraf yükleme/silme isteklerini yönetir. Kimlik doğrulama, zaman aşımı ve sağlayıcı yanıtları bu sınırda tutulur. |
+
+**Mevcut uygulama sınırları:** Duyuru, ilan ve başvuru CRUD işlemleri servis modüllerini kullanır. Kullanıcı CRUD controller'ları bazı işlemlerde doğrudan `UserProfile` ORM modeline erişir; kişisel sayfa controller'larında da listeleme sorguları vardır. Bu nedenle tüm veri erişiminin servis katmanına taşındığı varsayılmamalıdır. `user.py` ve `announcement.py` eğitim/test amaçlı bellek içi alternatiflerdir; `core/user.py` kökteki kullanıcı servisinin dışa aktarımıdır. Web/API controller'ları varsayılan olarak veritabanı modunda çalışır.
+
+### Katmanlı Mimari Şeması
+
+Şema genel sorumluluk akışını gösterir. Kayıt bildirimi veritabanı commit'inden sonra dış servis yolunu kullanır; mevcut ORM erişim istisnaları yukarıda belirtilmiştir.
+
+```mermaid
+flowchart TD
+    Client["Tarayıcı / API istemcisi"] --> Entry["URL çözümleme ve middleware"]
+    Entry --> Controller["Web / API controller"]
+    Controller --> Service["İş mantığı servisleri"]
+    Service --> ORM["Model / Django ORM"]
+    ORM --> Database[("SQLite / PostgreSQL")]
+    Controller --> Presentation["HTML şablonu / JSON yanıtı"]
+    Presentation --> Response["Yanıt middleware'i ve istemciye dönüş"]
+    Service -->|Kayıt / parola sıfırlama| OutServices["Mailtrap Sandbox adaptörü"]
+    OutServices -->|HTTPS API| Provider["Mailtrap test kutusu"]
+    Service -->|Profil fotoğrafı| Images["Cloudinary adaptörü"]
+    Images -->|İmzalı HTTPS API| CDN["Cloudinary görsel deposu / CDN"]
+```
+
+### Bir API isteğinin Katmanlardaki Akışı
+
+Örnek: yönetici oturumuyla `POST /api/announcements/` isteği.
+
+1. `core/urls.py` isteği `ApiAnnouncementController` ile eşleştirir. Middleware oturum, yönetici yetkisi ve CSRF denetimlerini uygular.
+2. [api_announcement_controller.py](./core/controllers/api_announcement_controller.py) JSON/form verisini ayrıştırır ve zorunlu alanları kontrol eder.
+3. [announcement_service.py](./core/services/announcement_service.py) alanları normalize eder, duyuru kurallarını doğrular ve transaction içinde `Announcement.objects.create()` çağırır.
+4. [core/models.py](./core/models.py) içindeki ORM modeli kaydı yapılandırılmış veritabanına yazar. Controller, nesnenin `to_dict()` çıktısını `JsonResponse` ile `201 Created` olarak döndürür.
+5. Yanıt middleware'leri hata biçimini ve istek kaydını yönetir. Bu akışta dış API çağrısı veya e-posta gönderimi yapılmaz.
+
+---
+
+## Out Services (Dış Servis Entegrasyonları)
+
+**Out Services**, Alumni'nin başka bir hizmetin API'sini çağırdığı entegrasyon sınırıdır. `core/services/` uygulamanın iş kurallarını yürütür; `core/out_services/` sağlayıcıya özel HTTP çağrısını, kimlik doğrulamayı ve sağlayıcı yanıtını uygulamanın kullanabileceği sonuca dönüştürmeyi üstlenir.
+
+### Gelen API ve Dış Servis Ayrımı
+
+| Konu | Çağrı yönü / sorumluluk | Mevcut durum |
+| --- | --- | --- |
+| Alumni REST API (`/api/...`) | İstemci Alumni'yi çağırır; HTTP isteklerini API controller'ları karşılar. | Kullanıcı, duyuru, ilan ve başvuru uç noktaları mevcut. İş API'leri yönetici oturumu gerektirir. |
+| İş mantığı servisleri (`core/services/`) | Controller, uygulama içindeki Python fonksiyonlarını çağırır. | Mevcut; bunlar kendi başlarına harici API çağrısı değildir. |
+| Mail yapılandırması (`core/settings.py`) | `MAILERS['default']`, `MAILTRAP_ENABLED=True` iken Sandbox backend'ini seçer. | Kapalıyken konsol backend'i kullanılır; kayıt ve parola sıfırlama bildirimleri gönderilmez. |
+| Mail API adaptörü (`core/out_services/email_service.py`) | Alumni, Mailtrap'a dışarı giden HTTPS isteği gönderir. | `POST https://sandbox.api.mailtrap.io/api/send/{inbox_id}`, `Authorization: Bearer` ve JSON gövdesi kullanılır. |
+
+### Mailtrap Sandbox Entegrasyonu
+
+Sandbox e-postaları Mailtrap test kutusunda yakalar; normal alıcı kutularına teslim için Live Sending kullanılır. Bu entegrasyonun hedefi sabit Sandbox adresidir. [Resmî Mailtrap Sandbox belgeleri](https://docs.mailtrap.io/email-sandbox/overview).
+
+| Konum | Görev |
+| --- | --- |
+| [registration_service.py](./core/services/registration_service.py) | Hesap ve profil kaydı başarılı olduktan sonra `transaction.on_commit` ile bildirimi tetikler. Dış transaction geri alınırsa e-posta gönderilmez. |
+| [password_reset_service.py](./core/services/password_reset_service.py) | Aktif hesaplara süreli sıfırlama bağlantısı üretir; güvenilir site adresini ve gönderim aralığını uygular. |
+| [notification_service.py](./core/services/notification_service.py) | Hoş geldin ve parola sıfırlama içeriğini oluşturur, Django mailer'ını çağırır. Sağlayıcı hatasını hassas içerik loglamadan ele alır. |
+| [email_service.py](./core/out_services/email_service.py) | `MailtrapSandboxBackend`: metin/HTML, to/cc/bcc ve tek reply_to adresini API isteğine dönüştürür. Dosya eki desteklenmez. |
+| [templates/emails/](./templates/emails/) | Türkçe metin ve HTML şablonları; HTML'de kullanıcı adı escape edilir. Şifre, doğum tarihi ve okul bilgisi gönderilmez. |
+| [send_test_email.py](./core/management/commands/send_test_email.py) | Hesap oluşturmadan Sandbox bağlantısını test eden yönetim komutu. |
+
+Yerel `.env` ayarları:
+
+| Değişken | Açıklama | Şablon varsayılanı |
+| --- | --- | --- |
+| `MAILTRAP_ENABLED` | Sandbox backend'ini, kayıt ve parola sıfırlama bildirimlerini etkinleştirir. | `False` |
+| `MAILTRAP_API_TOKEN` | İlgili Sandbox'a erişimi olan API token. | Boş; yalnızca yerel `.env` veya sunucu ortamında doldurulur. |
+| `MAILTRAP_INBOX_ID` | Email Sandbox → ilgili kutu → Integration → API adresinin sonundaki sayısal kutu ID'si. | Boş |
+| `MAILTRAP_TIMEOUT` | HTTPS bağlantısının zaman aşımı; pozitif, en fazla 60 saniye. | `10` |
+| `DEFAULT_FROM_EMAIL` | Sandbox mesajının gönderen adı ve adresi. | `Alumni Portal <noreply@alumni.example>` |
+| `PUBLIC_SITE_URL` | Parola sıfırlama bağlantısının güvenilir kökü; yol/sorgu içermeyen http(s) adresi. | `http://127.0.0.1:8000` |
+
+Token ve kutu ID'sini doldurup `MAILTRAP_ENABLED=True` yaptıktan sonra çalışan geliştirme sunucusunu yeniden başlatın. `env.example`, `.env.example` ve `.example.env` yalnızca boş token alanı içerir; gerçek token Git'e eklenmez. Docker, bağlanan proje dizinindeki `.env` dosyasını mevcut settings yükleyicisi üzerinden okur.
+
+```bash
+# manage.py dizininde, sanal ortam etkinken bağlantıyı kontrol edin
+python manage.py send_test_email
+
+# Mesajda farklı bir alıcı adresi görünmesini sağlayın
+python manage.py send_test_email --to deneme@example.com
+
+# Sağlayıcıya bağlanmadan adaptör, kayıt bildirimi ve hata akışlarını test edin
+python manage.py test core.test_mailtrap
+```
+
+Komut başarı mesajı verdikten sonra Mailtrap → Email Sandbox → ilgili kutudan mesajı inceleyin. Sitede yeni hesap kaydı hoş geldin mesajı, `/password-reset/` üzerinden geçerli hesap için yapılan talep sıfırlama mesajı üretir. Üyelik değerlendirmesi ve iş başvurusu henüz bildirim göndermez.
+
+Python standart kütüphanesindeki `http.client` kullanılır; ek paket gerekmez. API token, alıcı ve mail içeriği uygulama loglarına yazılmaz. `401/403` yetki, `404` kutu ID'si, `429` limit ve ağ/zaman aşımı hataları anlaşılır mesajlara çevrilir. HTTP yönlendirmesi takip edilmez; otomatik tekrar deneme veya kalıcı kuyruk yoktur. Gönderim commit sonrasında, aynı istek içinde senkron çalışır; ağ sorunu yanıtı zaman aşımı süresi kadar geciktirebilir. İşlem çökmesi veya gönderim hatası sonrasında garantili teslim sağlanmaz.
+
+### Cloudinary Profil Fotoğrafları
+
+`/account/profile/` ekranında fotoğraf yükleme ve kaldırma formları vardır. Fotoğraf hesap özetinde ve mevcut rehber kurallarına göre listelenen mezun kartlarında gösterilir. Fotoğraf eklemek rol/onay vermez; hesabın önce bir profili bulunmalıdır. Cloudinary görsel URL'leri herkese açıktır ve yükleme formunda bu bilgi gösterilir.
+
+| Katman | Kaynak ve görev |
+| --- | --- |
+| HTTP ve form | [user_space_controller.py](./core/controllers/user_space_controller.py), [account_forms.py](./core/account_forms.py): POST, oturum, multipart dosya, CSRF ve hata gösterimi. |
+| İş servisi | [avatar_service.py](./core/services/avatar_service.py): sahipliği oturumdan belirler, fotoğraf kaydını günceller; eski dosyayı commit sonrasında temizler. |
+| Dış API | [cloudinary_service.py](./core/out_services/cloudinary_service.py): sabit `api.cloudinary.com` adresine SHA-256 imzalı yükleme/silme çağrıları; API Secret tarayıcıya gönderilmez. |
+| Kalıcı kayıt | `UserProfile.avatar_url` ve `avatar_public_id`; [0008_profile_avatar](./core/migrations/0008_profile_avatar.py) eski profillere boş varsayılanlarla ekler. |
+
+Ön kontrolde dosyanın boyutu ve JPG/PNG/WebP başlangıç baytları denetlenir. Tam görsel çözümleme/doğrulama Cloudinary `image/upload` uç noktasında `allowed_formats` ve gelen dönüşüm ile yapılır. Kaynak görsel en fazla 512×512 boyutuna sığdırılır; gösterim URL'si 160×160 kırpılmış avatar üretir. Dosya adı ve kaynak ID sunucuda belirlenir; istemcinin gönderdiği kullanıcı ID'si veya uzak dosya URL'si kullanılmaz.
+
+Yerel `.env` ayarları:
+
+| Değişken | Açıklama | Şablon varsayılanı |
+| --- | --- | --- |
+| `CLOUDINARY_ENABLED` | Sunucu yüklemesini etkinleştirir. | `False` |
+| `CLOUDINARY_CLOUD_NAME` | Cloudinary ürün ortamının Cloud name değeri; API key'in adıyla karıştırılmamalıdır. | Boş |
+| `CLOUDINARY_API_KEY` | İlgili ürün ortamının API key değeri. | Boş |
+| `CLOUDINARY_API_SECRET` | İstek imzasını üretir; yalnızca yerel `.env` veya sunucu ortamında tutulur. | Boş |
+| `CLOUDINARY_TIMEOUT` | HTTPS bağlantısı için saniye; pozitif ve en fazla 60. | `15` |
+
+Ayarları doldurup `CLOUDINARY_ENABLED=True` yaptıktan sonra sunucuyu yeniden başlatın. Ek Python paketi gerekmez; adaptör standart kütüphaneyi kullanır. Kimlik bilgileri, dosya içeriği ve ham sağlayıcı hata yanıtları loglanmaz. Ağ/sağlayıcı hatasında mevcut fotoğraf korunur. Veritabanı yazımı başarısız olursa yeni yükleme temizlenmeye çalışılır. Eski görsellerin silinmesi/önbellek yenilemesi servis hatası veya kesintisinde tamamlanamayabilir; kalıcı temizleme kuyruğu yoktur.
+
+```bash
+python manage.py migrate
+python manage.py test core.test_cloudinary
+
+# Gerçek sağlayıcıya geçici bir PNG yükler ve ardından siler
+python manage.py test_cloudinary
+```
+
+Mevcut kullanıcı CRUD JSON şeması korunur; avatar alanları genel API yazma alanlarına eklenmez. Şema ve sahiplik ayrıntıları [ddd.md](./ddd.md#18-cloudinary-ve-profil-fotoğrafı) içinde, imza sözleşmesi [resmî Cloudinary belgelerinde](https://cloudinary.com/documentation/authentication_signatures) açıklanır.
 
 ---
 
@@ -301,11 +405,14 @@ alumni/
 │   ├── __init__.py
 │   ├── apps.py                 # Core uygulama yapılandırması
 │   ├── settings.py             # Veritabanı, middleware, logger ve güvenlik ayarları
-│   ├── middleware.py           # İstek logger'ı, ortak 404 ve 5xx guardian
+│   ├── middleware.py           # Auth, CSRF hata yanıtı, istek logger'ı, 404 ve 5xx guardian
 │   ├── urls.py                 # Merkezi rota tanımları ve URL mapping
 │   ├── admin.py                # Django Admin model kayıtları
 │   ├── models.py               # UserProfile, Announcement, JobPosting ve Application
 │   ├── views.py                # View yönlendirmeleri ve controller köprüleri
+│   ├── forms.py                # Kayıt ve giriş formları
+│   ├── account_forms.py        # Profil, ilan, duyuru ve başvuru formları
+│   ├── context_processors.py   # Ortak şablonlara navigasyon verilerini aktarır
 │   │
 │   ├── controllers/            # [C] CONTROLLER KATMANI (Temiz MVC)
 │   │   ├── user_controller.py             # UserController: Web HTML Kullanıcı CRUD
@@ -316,16 +423,32 @@ alumni/
 │   │   ├── api_job_posting_controller.py # REST API ilan yönetimi
 │   │   ├── application_controller.py    # Web başvuru yönetimi
 │   │   ├── api_application_controller.py # REST API başvuru yönetimi
+│   │   ├── auth_controller.py            # Kayıt ve hesap ekranı
+│   │   ├── password_reset_controller.py  # Şifremi unuttum ve yeni parola sayfaları
+│   │   ├── user_space_controller.py      # Üye okuma ve kişisel işlem sayfaları
+│   │   ├── portal_access.py              # Üye/yönetici Web görünümü seçimi
 │   │   ├── user_urls.py                   # Web User rotaları
-│   │   ├── api_urls.py                    # REST API User rotaları
+│   │   ├── api_urls.py                    # Modüler REST API rota tanımları
 │   │   ├── announcement_urls.py           # Web Announcement rotaları
 │   │   └── api_announcement_urls.py       # REST API Announcement rotaları
 │   │
-│   ├── services/               # [Service Layer] VERİTABANI SERVİS KATMANI
+│   ├── services/               # [Service Layer] İŞ MANTIĞI VE UYGULAMA SERVİSLERİ
 │   │   ├── __init__.py
 │   │   ├── announcement_service.py # Duyuru işlemleri
 │   │   ├── job_posting_service.py  # İlan kuralları ve işlemleri
-│   │   └── application_service.py  # Başvuru kuralları ve işlemleri
+│   │   ├── application_service.py  # Başvuru kuralları ve işlemleri
+│   │   ├── registration_service.py # Hesap kaydı ve üyelik değerlendirmesi
+│   │   ├── admin_service.py        # Yönetici rolü ve izinler
+│   │   ├── user_space_service.py   # Kişisel kayıtlar, rol ve sahiplik
+│   │   ├── navigation_service.py   # Rol bazlı menü ve hesap sekmeleri
+│   │   ├── notification_service.py # E-posta içeriği ve hata politikası
+│   │   ├── password_reset_service.py # Süreli bağlantı ve talep kuralları
+│   │   └── avatar_service.py       # Profil fotoğrafı sahipliği ve dosya yaşam döngüsü
+│   │
+│   ├── out_services/           # OUT SERVICES: dış sağlayıcı API adaptörleri
+│   │   ├── __init__.py
+│   │   ├── email_service.py    # Mailtrap Sandbox HTTPS API ve Django mail backend'i
+│   │   └── cloudinary_service.py # İmzalı görsel yükleme ve silme API adaptörü
 │   │
 │   ├── database/               # [Factory & Seeder] VERİTABANI TOHUMLAMA MİMARİSİ
 │   │   ├── __init__.py
@@ -336,14 +459,20 @@ alumni/
 │   │
 │   ├── management/             # DJANGO CUSTOM CLI KOMUTLARI
 │   │   └── commands/
-│   │       └── seed.py         # `python manage.py seed` komutu
+│   │       ├── seed.py         # `python manage.py seed` komutu
+│   │       ├── create_portal_admin.py # Yönetici hesabı oluşturma
+│   │       ├── send_test_email.py     # Sandbox bağlantı testi
+│   │       └── test_cloudinary.py     # Geçici görsel yükleme/silme testi
 │   │
 │   ├── migrations/             # Veritabanı şema göç dosyaları
 │   │   ├── 0001_initial.py     # UserProfile tablosu göçü
 │   │   ├── 0002_announcement.py # Announcement tablosu göçü
 │   │   ├── 0003_jobposting.py   # JobPosting tablosu göçü
 │   │   ├── 0004_application.py  # Application tablosu göçü
-│   │   └── 0005_job_posting_field_rules.py # Başlık sınırı ve isteğe bağlı alanlar
+│   │   ├── 0005_job_posting_field_rules.py # Başlık sınırı ve isteğe bağlı alanlar
+│   │   ├── 0006_registration_accounts.py  # Hesap–profil bağlantısı ve üyelik
+│   │   ├── 0007_announcement_owner.py     # Duyuru sahipliği
+│   │   └── 0008_profile_avatar.py         # Profil fotoğrafı URL ve kaynak ID
 │   │
 │   └── tests.py                # Model, rota, seeder ve middleware testleri
 │
@@ -354,6 +483,11 @@ alumni/
 │   ├── announcements.html      # Veritabanı destekli Duyuru Yönetim Paneli
 │   ├── job_postings.html       # İlan listesi, detay ve yayınlama formu
 │   ├── applications.html       # Başvuru yönetimi
+│   ├── registration/           # Kayıt, giriş, hesap ve parola sıfırlama ekranları
+│   ├── account/                # Kişisel işlem sayfaları
+│   ├── portal/                 # Üyelere açık okuma ekranları
+│   ├── partials/               # Ortak menü, alt bilgi ve form parçaları
+│   ├── emails/                 # Hoş geldin/sıfırlama metin ve HTML şablonları
 │   ├── 404.html                # Ortak web 404 sayfası
 │   ├── server_error.html       # Ortak web 5xx sayfası
 │   └── swagger.html            # Canlı Swagger UI REST API dokümantasyon konsolu
@@ -366,6 +500,8 @@ alumni/
 ├── test_announcements.py       # Announcement Controller in-memory testleri (9 test)
 └── test_in_memory_user.py      # In-memory User CRUD testleri (12 test)
 ```
+
+`core/test_mailtrap.py`, dış API sözleşmesini, zaman aşımı/hata davranışını ve commit sonrasındaki kayıt bildirimini test eder.
 
 ---
 
@@ -381,7 +517,7 @@ alumni/
 | **API Standartı** | [OpenAPI 3.0.0](https://swagger.io/specification/) | Endüstri standardı REST API şeması |
 | **API Arayüzü** | [Swagger UI](https://swagger.io/tools/swagger-ui/) | Etkileşimli API test ve dokümantasyon konsolu |
 | **Frontend** | HTML5, CSS3, JavaScript | Modern, duyarlı ve kullanıcı dostu arayüzler |
-| **Test Çerçevesi** | Django Test Framework (unittest) | 217 birim ve entegrasyon testi |
+| **Test Çerçevesi** | Django Test Framework (unittest) | 276 birim ve entegrasyon testi |
 
 ---
 
@@ -620,7 +756,7 @@ tail -f logs/error.logs
 
 ## 🧪 Test ve Kalite Güvencesi
 
-Proje dizininde `python manage.py test` komutuyla **217 testin** tamamını çalıştırabilirsiniz. Hata senaryoları otomatik testlerde kontrollü olarak oluşturulur.
+Proje dizininde `python manage.py test` komutuyla **276 testin** tamamını çalıştırabilirsiniz. Hata senaryoları otomatik testlerde kontrollü olarak oluşturulur. Mailtrap için eklenen 19, parola sıfırlama için eklenen 20 ve Cloudinary için eklenen 20 test gerçek sağlayıcıya bağlanmaz; API sözleşmeleri mock ile, e-posta akışları bellek içi mail backend'iyle kontrol edilir.
 
 ```bash
 # İş ilanı modeli ve rotaları
@@ -628,6 +764,15 @@ python manage.py test core.tests.JobPostingModelTestCase core.tests.JobPostingRo
 
 # Logger, ortak 404 sayfası ve 5xx guardian
 python manage.py test core.tests.RequestLoggingTestCase core.tests.NotFoundMiddlewareTestCase core.tests.ServerErrorGuardianTestCase
+
+# Mailtrap Sandbox adaptörü ve kayıt sonrası e-posta
+python manage.py test core.test_mailtrap
+
+# Parola sıfırlama, token süresi/tekrar kullanım, CSRF ve e-posta akışı
+python manage.py test core.test_password_reset
+
+# Cloudinary sözleşmesi ve profil fotoğrafı sahipliği
+python manage.py test core.test_cloudinary
 
 # Migration durumu ve model uyumu
 python manage.py migrate --check
@@ -641,12 +786,15 @@ python manage.py makemigrations --check --dry-run
 - **Swagger ve rota testleri** OpenAPI şemasına erişimi, rota yanıtlarını ve son eğik çizgi desteğini doğrular.
 - **Kişisel sayfa testleri** profil/şifre, başvuru yaşam döngüsü, ilan/duyuru sahipliği, özel CV erişimi, rol ve CSRF kontrollerini doğrular.
 - **Middleware testleri** hizalı terminal kaydını, ortak web 404 sayfasını, API JSON hata yanıtlarını ve `500` ile `503` durumlarını doğrular.
+- **Mailtrap testleri** HTTPS/JSON sözleşmesini mock ile, kayıt bildiriminin commit/rollback ve HTML escape davranışını bellek içi mail backend'iyle doğrular. Gerçek bağlantı testi `send_test_email` komutuyla ayrıca yapılır.
+- **Parola sıfırlama testleri** e-posta talebini, güvenilir site adresini, token süresini, tekrar kullanımın engellenmesini, CSRF'yi, parola kurallarını, eski oturumların kapanmasını ve log redaksiyonunu doğrular.
+- **Cloudinary testleri** imzalı multipart sözleşmesini, dosya sınırlarını, sağlayıcı hatalarını, kişisel fotoğraf sahipliğini, commit sonrası temizlemeyi ve CSRF'yi dış ağ kullanmadan doğrular.
 
 ---
 
 ## 🧭 Geliştirici Kılavuzu ve Kod Standartları
 
-1. **Katman Sınırlarına Uyun:** View/Controller içinde doğrudan karmaşık SQL/iş mantığı yazmayın; `core/services/` katmanını kullanın.
+1. **Katman Sınırlarına Uyun:** Yeni iş kurallarını `core/services/` altında tutun. Controller HTTP girdi/çıktısını yönetsin; harici sağlayıcı çağrıları `core/out_services/` adaptörlerinde toplansın. Mevcut doğrudan ORM kullanan controller'lar mimari bölümünde belirtilmiştir.
 2. **`ddd.md` ve `swagger.json` Senkronizasyonu:** Model veya API değiştiğinde bu iki dokümanı eşzamanlı güncelleyin.
 3. **Idempotency Kuralı:** Yeni bir seeder yazdığınızda mükerrer kayıt üretmediğinden (`filter().first()` veya `get_or_create`) emin olun.
 4. **Test Yazma Zorunluluğu:** Eklenen her yeni servis, model veya endpoint için karşılık gelen test senaryolarını ekleyin.
@@ -664,7 +812,7 @@ python manage.py makemigrations --check --dry-run
   - [x] Database Factory ve Idempotent Seeder mimarisi (`python manage.py seed`)
   - [x] Güvenlik sertleştirmesi (`.env`, `chmod 600`, `.gitignore`, `.dockerignore`)
   - [x] İstek logger’ı, ortak 404 sayfası, 5xx guardian ve hata kayıt dosyası
-  - [x] Otomatik test paketi (**217 test**)
+  - [x] Otomatik test paketi (**276 test**)
 - [ ] **Aşama 2: Kimlik Doğrulama ve Rol Yönetimi**
   - [x] Session tabanlı kayıt, e-posta ile giriş/çıkış ve hesap ekranı
   - [x] Hesap–profil bağlantısı ve yönetici onaylı üyelik talepleri
@@ -680,3 +828,13 @@ python manage.py makemigrations --check --dry-run
 - [ ] **Aşama 5: Mentorluk & Etkinlik Modülü**
   - [ ] Öğrenci - Mezun mentorluk eşleştirme sistemi
   - [ ] Üniversite etkinlikleri ve buluşma takvimi
+- [ ] **Aşama 6: API ve Dış Servis Entegrasyonları**
+  - [x] Layers sorumlulukları, API istek akışı ve Out Services sınırının dokümantasyonu
+  - [x] Mailtrap Sandbox ve kayıt sonrası hoş geldin bildirimi
+  - [x] Şifremi unuttum, süreli bağlantı ve e-posta üzerinden parola sıfırlama
+  - [x] `core/out_services/` altında mail API adaptörü ve ortam yapılandırması
+  - [x] İş servisine commit sonrası gönderim, zaman aşımı ve hata yönetiminin bağlanması
+  - [x] Sağlayıcı mock testleri ve kayıt bildirimi entegrasyon testleri
+  - [x] Cloudinary ile profil fotoğrafı yükleme/kaldırma, sahiplik ve hata testleri
+  - [ ] Gerçek Cloudinary yükleme/silme çağrısının `test_cloudinary` ile doğrulanması
+  - [ ] Gerçek Sandbox gönderiminin `send_test_email` ile doğrulanması

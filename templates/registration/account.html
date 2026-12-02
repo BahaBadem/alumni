@@ -5,6 +5,7 @@
     <div class="account-layout">
         <section class="card">
             <div class="panel-title"><h2>Hesap bilgilerin</h2><a href="{% url 'account_profile' %}">Profili düzenle</a></div>
+            {% if profile.avatar_url %}<img class="profile-avatar account-photo" src="{{ profile.avatar_url }}" alt="Profil fotoğrafın" width="80" height="80" referrerpolicy="no-referrer">{% endif %}
             <dl class="account-details">
                 <div><dt>Kullanıcı adı</dt><dd>{{ user.get_username }}</dd></div>
                 <div><dt>E-posta</dt><dd>{{ user.email|default:"Belirtilmedi" }}</dd></div>

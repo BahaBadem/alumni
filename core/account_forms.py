@@ -4,6 +4,21 @@ from django.utils import timezone
 
 from core.models import Announcement, JobPosting, UserProfile
 from core.services.user_space_service import ANNOUNCEMENT_FIELDS, JOB_FIELDS, PROFILE_FIELDS
+from core.out_services.cloudinary_service import validate_image_file
+
+
+class AvatarForm(forms.Form):
+    avatar = forms.FileField(
+        label='Profil fotoğrafı',
+        help_text='JPG, PNG veya WebP; en fazla 5 MB. Fotoğrafın mezun rehberinde görünür ve görsel bağlantısı herkese açıktır.',
+        widget=forms.FileInput(attrs={'accept': 'image/jpeg,image/png,image/webp'}),
+        error_messages={'required': 'Yüklemek için bir fotoğraf seç.'},
+    )
+
+    def clean_avatar(self):
+        upload = self.cleaned_data['avatar']
+        validate_image_file(upload)
+        return upload
 
 
 class ProfileForm(forms.ModelForm):

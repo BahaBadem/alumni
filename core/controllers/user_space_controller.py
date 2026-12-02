@@ -11,9 +11,11 @@ from django.urls import reverse, reverse_lazy
 from django.utils import timezone
 from django.views.decorators.http import require_http_methods, require_POST, require_safe
 
-from core.account_forms import AnnouncementForm, ApplicationForm, JobForm, ProfileForm
+from core.account_forms import AnnouncementForm, ApplicationForm, JobForm, ProfileForm, AvatarForm
 from core.models import Announcement, Application, JobPosting, UserProfile
 from core.services import user_space_service as space
+from core.services import avatar_service
+from core.out_services.cloudinary_service import CloudinaryError
 
 
 def _render(request, template, **context):
@@ -78,7 +80,30 @@ def profile_edit(request):
         else:
             messages.success(request, 'Profil bilgilerin güncellendi.')
             return redirect('account')
-    return _form_page(request, form, 'Profilim', reverse('account'))
+    return _form_page(request, form, 'Profilim', reverse('account'), photo_form=AvatarForm())
+
+
+@require_POST
+def profile_photo(request):
+    profile = space.profile_for(request.user)
+    form = AvatarForm(request.POST, request.FILES)
+    action = request.POST.get('action', 'upload')
+    try:
+        if action == 'remove':
+            avatar_service.remove_avatar(request.user)
+        elif action == 'upload' and form.is_valid():
+            avatar_service.save_avatar(request.user, form.cleaned_data['avatar'])
+        else:
+            if not form.errors:
+                form.add_error(None, 'Geçerli bir fotoğraf işlemi seç.')
+            raise ValidationError('Fotoğraf güncellenemedi.')
+    except (CloudinaryError, ValidationError) as error:
+        form.add_error(None, str(error) if isinstance(error, CloudinaryError) else 'Fotoğraf bilgilerini kontrol et.')
+        response = _form_page(request, ProfileForm(instance=profile), 'Profilim', reverse('account'), photo_form=form)
+        response.status_code = 400
+        return response
+    messages.success(request, 'Profil fotoğrafın güncellendi.' if action == 'upload' else 'Profil fotoğrafın kaldırıldı.')
+    return redirect('account_profile')
 
 
 class AccountPasswordChangeView(PasswordChangeView):

@@ -44,6 +44,8 @@ class UserProfile(models.Model):
     birth_date = models.DateField(verbose_name="Doğum Tarihi")
     city = models.CharField(max_length=100, verbose_name="Şehir")
     school = models.CharField(max_length=200, verbose_name="Okul")
+    avatar_url = models.URLField(max_length=500, blank=True, default='', verbose_name='Profil Fotoğrafı')
+    avatar_public_id = models.CharField(max_length=255, blank=True, default='', verbose_name='Fotoğraf Kaynak ID')
     created_at = models.DateTimeField(auto_now_add=True, verbose_name="Kayıt Tarihi")
 
     class Meta:

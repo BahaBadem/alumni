@@ -1,0 +1,7 @@
+{% autoescape off %}Merhaba {{ name }},
+
+Alumni Portal hesabın oluşturuldu. Üyelik talebin yönetici onayını bekliyor.
+Hesabına giriş yaparak profilini düzenleyebilir, duyuruları ve açık iş ilanlarını inceleyebilirsin.
+
+Alumni Portal
+{% endautoescape %}

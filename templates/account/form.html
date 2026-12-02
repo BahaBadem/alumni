@@ -1,5 +1,22 @@
 {% extends "account/base.html" %}
 {% block account_content %}
+    {% if photo_form %}
+        <section class="card profile-photo-panel">
+            <div class="profile-photo-heading">
+                {% if profile.avatar_url %}<img class="profile-avatar" src="{{ profile.avatar_url }}" alt="Profil fotoğrafın" width="80" height="80" referrerpolicy="no-referrer">{% else %}<span class="profile-avatar avatar-placeholder" aria-hidden="true">{{ profile.name|first|default:"?" }}</span>{% endif %}
+                <div><h2>Profil fotoğrafın</h2><p>Topluluk profilini bir fotoğrafla tamamla.</p></div>
+            </div>
+            {% if profile %}
+                <form method="post" action="{% url 'account_profile_photo' %}" enctype="multipart/form-data" class="auth-form">
+                    {% csrf_token %}<input type="hidden" name="action" value="upload">
+                    {% include "partials/auth_errors.html" with form=photo_form %}
+                    {% include "partials/auth_field.html" with field=photo_form.avatar %}
+                    <button type="submit" class="btn" data-submit-button>Fotoğrafı yükle</button>
+                </form>
+                {% if profile.avatar_url %}<form method="post" action="{% url 'account_profile_photo' %}" class="photo-remove-form">{% csrf_token %}<input type="hidden" name="action" value="remove"><button class="btn-secondary" type="submit">Fotoğrafı kaldır</button></form>{% endif %}
+            {% else %}<p>Fotoğraf yüklemek için önce aşağıdaki profil bilgilerini tamamla.</p>{% endif %}
+        </section>
+    {% endif %}
     <section class="card user-form-panel">
         {% if job %}<p class="form-context">{{ job.company_name }} · {{ job.location|default:"Konum belirtilmedi" }}</p>{% endif %}
         {% include "partials/auth_errors.html" %}

@@ -1,5 +1,7 @@
 """Hesap ve profil kaydını birlikte oluşturur; rol taleplerini yönetir."""
 
+from functools import partial
+
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group
 from django.contrib.auth.password_validation import validate_password
@@ -9,6 +11,7 @@ from django.db.models import Q
 from django.utils import timezone
 
 from core.models import UserProfile
+from core.services.notification_service import send_welcome_email
 
 
 def email_in_use(email):
@@ -61,6 +64,7 @@ def register_account(*, name, email, birth_date, city, school, requested_role, p
                 city=values['city'], school=values['school'], requested_role=requested_role,
                 membership_status=UserProfile.MembershipStatus.PENDING,
             )
+            transaction.on_commit(partial(send_welcome_email, name=values['name'], email=values['email']))
     except IntegrityError:
         # Eşzamanlı iki kayıt isteğinde username tekilliği de aynı adresi korur.
         if email_in_use(values['email']):

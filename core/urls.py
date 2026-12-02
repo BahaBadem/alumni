@@ -12,6 +12,10 @@ from django.contrib.auth.views import LoginView, LogoutView
 from core.controllers.auth_controller import RegistrationController, account_view
 from core.forms import PortalAuthenticationForm
 from core.controllers import user_space_controller as space_pages
+from core.controllers.password_reset_controller import (
+    PortalPasswordResetView, PortalPasswordResetDoneView,
+    PortalPasswordResetConfirmView, PortalPasswordResetCompleteView,
+)
 
 # Demo & Dokümantasyon View'ları
 from .views import (
@@ -52,8 +56,13 @@ urlpatterns = [
         redirect_authenticated_user=True,
     ), name='login'),
     path('logout/', LogoutView.as_view(next_page='home'), name='logout'),
+    path('password-reset/', PortalPasswordResetView.as_view(), name='password_reset'),
+    path('password-reset/done/', PortalPasswordResetDoneView.as_view(), name='password_reset_done'),
+    path('reset/<uidb64>/<token>/', PortalPasswordResetConfirmView.as_view(), name='password_reset_confirm'),
+    path('reset/done/', PortalPasswordResetCompleteView.as_view(), name='password_reset_complete'),
     path('account/', account_view, name='account'),
     path('account/profile/', space_pages.profile_edit, name='account_profile'),
+    path('account/profile/photo/', space_pages.profile_photo, name='account_profile_photo'),
     path('account/security/', space_pages.AccountPasswordChangeView.as_view(), name='account_security'),
     path('account/applications/', space_pages.my_applications, name='my_applications'),
     path('account/applications/<int:application_id>/', space_pages.my_application_detail, name='my_application_detail'),

@@ -16,6 +16,7 @@
             <button type="button" class="password-toggle" data-password-toggle="id_password" aria-controls="id_password" aria-pressed="false" hidden>Şifreyi göster</button>
             <button class="btn auth-submit" type="submit" data-submit-button>Giriş yap</button>
         </form>
+        <p class="auth-bottom-note"><a href="{% url 'password_reset' %}">Şifremi unuttum</a></p>
         <p class="auth-bottom-note">Henüz hesabın yok mu? <a href="{% url 'register' %}">Kayıt ol</a></p>
     </section>
 {% endblock %}

@@ -1,8 +1,9 @@
 """Portal kayıt ve e-posta ile giriş formları."""
 
 from django import forms
-from django.contrib.auth.forms import AuthenticationForm
+from django.contrib.auth.forms import AuthenticationForm, SetPasswordForm
 from django.core.exceptions import ValidationError
+from django.core.validators import MaxLengthValidator
 from django.utils import timezone, translation
 
 from core.models import UserProfile
@@ -93,3 +94,33 @@ class PortalAuthenticationForm(AuthenticationForm):
 
     def clean_username(self):
         return self.cleaned_data['username'].strip().lower()
+
+
+class PortalPasswordResetForm(forms.Form):
+    email = forms.EmailField(
+        label='E-posta adresi', max_length=254,
+        widget=forms.EmailInput(attrs={
+            'autocomplete': 'email', 'autofocus': True,
+            'autocapitalize': 'none', 'placeholder': 'Hesabının e-posta adresi',
+        }),
+        error_messages={
+            'required': 'E-posta adresini gir.',
+            'invalid': 'Geçerli bir e-posta adresi gir.',
+        },
+    )
+
+    def clean_email(self):
+        return self.cleaned_data['email'].strip().lower()
+
+
+class PortalSetPasswordForm(SetPasswordForm):
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        for name, label in (('new_password1', 'Yeni şifre'), ('new_password2', 'Yeni şifre tekrar')):
+            field = self.fields[name]
+            field.label = label
+            field.max_length = 128
+            field.validators.append(MaxLengthValidator(128))
+            field.widget.attrs.update({'autocomplete': 'new-password', 'minlength': 8, 'maxlength': 128})
+            field.error_messages['required'] = 'Bu alanı doldur.'
+        self.fields['new_password1'].help_text = 'En az 8 karakter kullan; yaygın veya yalnızca rakamlardan oluşan şifrelerden kaçın.'

@@ -1,4 +1,13 @@
 .account-banner { background: var(--lime); }
+.profile-photo-panel { max-width: 55rem; margin-bottom: 1.25rem; }
+.profile-photo-heading { display: flex; align-items: center; gap: 1rem; margin-bottom: 1rem; }
+.profile-photo-heading h2 { font-size: 1.25rem; }
+.profile-photo-heading p { margin-top: .4rem; }
+.profile-avatar { width: 80px; height: 80px; object-fit: cover; border-radius: 50%; border: 1px solid var(--frame); flex-shrink: 0; }
+.avatar-placeholder { display: inline-flex; align-items: center; justify-content: center; background: var(--sage); font: 700 2rem var(--sans); }
+.photo-remove-form { margin-top: .75rem; }
+.account-photo { margin-bottom: 1rem; }
+.personal-record .profile-avatar { margin-bottom: .75rem; }
 .account-banner .auth-eyebrow { margin-bottom: .55rem; }
 .account-tabs { display: flex; flex-wrap: wrap; gap: .45rem; margin-bottom: 1.5rem; }
 .account-tabs a { display: inline-flex; align-items: center; min-height: 44px; padding: .55rem .9rem; border: 1px solid var(--frame); background: white; color: var(--forest); font: 700 .875rem/1.3 var(--sans); text-decoration: none; }

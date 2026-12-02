@@ -87,16 +87,33 @@ _log_dir.mkdir(exist_ok=True)
 LOGGING = {
     'version': 1,
     'disable_existing_loggers': False,
+    'filters': {
+        'redact_reset_tokens': {'()': 'core.logging_filters.ResetTokenLogFilter'},
+    },
+    'formatters': {
+        'django.server': {
+            '()': 'django.utils.log.ServerFormatter',
+            'format': '[{server_time}] {message}',
+            'style': '{',
+        },
+    },
     'handlers': {
+        'server_console': {
+            'class': 'logging.StreamHandler',
+            'formatter': 'django.server',
+            'filters': ['redact_reset_tokens'],
+        },
         'request_console': {
             'class': 'logging.StreamHandler',
             'stream': 'ext://sys.stdout',
+            'filters': ['redact_reset_tokens'],
         },
         'error_file': {
             'class': 'logging.FileHandler',
             'level': 'ERROR',
             'filename': str(_log_dir / 'error.logs'),
             'encoding': 'utf-8',
+            'filters': ['redact_reset_tokens'],
         },
     },
     'loggers': {
@@ -104,6 +121,17 @@ LOGGING = {
             'handlers': ['request_console', 'error_file'],
             'level': 'INFO',
             'propagate': False,
+        },
+        'django.server': {
+            'handlers': ['server_console'],
+            'filters': ['redact_reset_tokens'],
+            'level': 'INFO',
+            'propagate': False,
+        },
+        'django.request': {
+            'filters': ['redact_reset_tokens'],
+            'level': 'WARNING',
+            'propagate': True,
         },
     },
 }
@@ -198,6 +226,13 @@ USE_TZ = True
 
 LOGIN_URL = 'login'
 LOGIN_REDIRECT_URL = 'account'
+PUBLIC_SITE_URL = os.environ.get('PUBLIC_SITE_URL', 'http://127.0.0.1:8000').strip().rstrip('/')
+PASSWORD_RESET_TIMEOUT = 3600
+CLOUDINARY_ENABLED = os.environ.get('CLOUDINARY_ENABLED', 'False').lower() in ('true', '1', 'yes')
+CLOUDINARY_CLOUD_NAME = os.environ.get('CLOUDINARY_CLOUD_NAME', '').strip()
+CLOUDINARY_API_KEY = os.environ.get('CLOUDINARY_API_KEY', '').strip()
+CLOUDINARY_API_SECRET = os.environ.get('CLOUDINARY_API_SECRET', '').strip()
+CLOUDINARY_TIMEOUT = os.environ.get('CLOUDINARY_TIMEOUT', '15')
 CSRF_FAILURE_VIEW = 'core.middleware.csrf_failure'
 
 
@@ -211,8 +246,21 @@ STATICFILES_DIRS = [BASE_DIR / 'static']
 # Email
 # https://docs.djangoproject.com/en/6.1/topics/email/#topic-email-configuration
 
-MAILERS = {
-    'default': {
-        'BACKEND': 'django.core.mail.backends.console.EmailBackend',
-    },
-}
+MAILTRAP_ENABLED = os.environ.get('MAILTRAP_ENABLED', 'False').lower() in ('true', '1', 'yes')
+DEFAULT_FROM_EMAIL = os.environ.get('DEFAULT_FROM_EMAIL', 'Alumni Portal <noreply@alumni.example>')
+
+if MAILTRAP_ENABLED:
+    MAILERS = {
+        'default': {
+            'BACKEND': 'core.out_services.email_service.MailtrapSandboxBackend',
+            'OPTIONS': {
+                'api_token': os.environ.get('MAILTRAP_API_TOKEN', ''),
+                'inbox_id': os.environ.get('MAILTRAP_INBOX_ID', ''),
+                'timeout': os.environ.get('MAILTRAP_TIMEOUT', '10'),
+            },
+        },
+    }
+else:
+    MAILERS = {
+        'default': {'BACKEND': 'django.core.mail.backends.console.EmailBackend'},
+    }

@@ -8,6 +8,7 @@ from django.utils.cache import add_never_cache_headers
 from django.utils.encoding import escape_uri_path
 from django.views.csrf import csrf_failure as django_csrf_failure
 from core.services.admin_service import is_portal_admin
+from core.logging_filters import redact_reset_urls
 
 
 logger = logging.getLogger(__name__)
@@ -73,7 +74,7 @@ def log_requests(get_response):
         for header, value in (
             ("time", strftime("%H.%M.%S")),
             ("method", request.method.lower()),
-            ("route", escape_uri_path(request.path)),
+            ("route", redact_reset_urls(escape_uri_path(request.path))),
             ("res.type", str(response.status_code)),
             ("duration", f"{duration_ms}ms"),
         ):
