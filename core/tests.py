@@ -8,14 +8,26 @@ from django.test import SimpleTestCase, TestCase, Client, override_settings
 from django.core.management import call_command
 from django.db import DataError, IntegrityError, transaction
 from django.http import HttpResponse
+from django.contrib.auth import get_user_model
 from core.models import UserProfile, Announcement, JobPosting, Application
 from core.database.factories import UserProfileFactory, AnnouncementFactory
 from core.database.seeders import UserProfileSeeder, AnnouncementSeeder, DatabaseSeeder
 from core.services import announcement_service, application_service, job_posting_service
+from core.services.admin_service import ensure_admin_group
 from announcement_model import AnnouncementValidationError, AnnouncementNotFoundError
 
 
-class RequestLoggingTestCase(TestCase):
+class AuthenticatedRouteTestCase(TestCase):
+    """CRUD ve hata yönetimi testlerini gerçek bir oturumla çalıştırır."""
+
+    def setUp(self):
+        super().setUp()
+        self.auth_account = get_user_model().objects.create_user(username='route-test-admin', is_staff=True)
+        self.auth_account.groups.add(ensure_admin_group())
+        self.client.force_login(self.auth_account)
+
+
+class RequestLoggingTestCase(AuthenticatedRouteTestCase):
     def test_logs_aligned_headers_and_values_per_request(self):
         output = StringIO()
         console_handler = getLogger("core.middleware").handlers[0]
@@ -49,7 +61,7 @@ class RequestLoggingTestCase(TestCase):
             )
 
 
-class NotFoundMiddlewareTestCase(TestCase):
+class NotFoundMiddlewareTestCase(AuthenticatedRouteTestCase):
     @override_settings(DEBUG=True)
     def test_unknown_web_route_renders_404_page(self):
         response = self.client.get("/olmayan-sayfa/")
@@ -96,7 +108,7 @@ class NotFoundMiddlewareTestCase(TestCase):
                 self.assertTemplateUsed(response, "404.html")
 
 
-class ServerErrorGuardianTestCase(SimpleTestCase):
+class ServerErrorGuardianTestCase(AuthenticatedRouteTestCase):
     @override_settings(DEBUG=True)
     def test_unhandled_exception_shows_safe_web_page(self):
         with (
@@ -104,7 +116,8 @@ class ServerErrorGuardianTestCase(SimpleTestCase):
             self.assertLogs("django.request", level="ERROR"),
             self.assertLogs("core.middleware", level="ERROR"),
         ):
-            response = Client(raise_request_exception=False).get("/jobs/")
+            self.client.raise_request_exception = False
+            response = self.client.get("/jobs/")
 
         self.assertContains(response, "500 · Sunucu hatası", status_code=500)
         self.assertNotContains(response, "internal detail", status_code=500)
@@ -216,9 +229,9 @@ class HealthCheckRouteTestCase(TestCase):
         self.assertEqual(response.status_code, 405)
 
 
-class UsersRouteTestCase(TestCase):
+class UsersRouteTestCase(AuthenticatedRouteTestCase):
     def test_get_users_page_renders_form_and_cells(self):
-        client = Client()
+        client = self.client
         response = client.get('/users/')
         self.assertEqual(response.status_code, 200)
         self.assertTemplateUsed(response, 'users.html')
@@ -228,13 +241,13 @@ class UsersRouteTestCase(TestCase):
         self.assertContains(response, 'Okul')
 
     def test_get_users_page_without_slash(self):
-        client = Client()
+        client = self.client
         response = client.get('/users')
         self.assertEqual(response.status_code, 200)
         self.assertTemplateUsed(response, 'users.html')
 
     def test_post_api_users_json_payload(self):
-        client = Client()
+        client = self.client
         payload = {
             'name': 'Ahmet Baha',
             'birth_date': '2001-05-15',
@@ -255,7 +268,7 @@ class UsersRouteTestCase(TestCase):
         self.assertEqual(data['user']['school'], 'İstanbul Teknik Üniversitesi')
 
     def test_post_api_users_without_slash(self):
-        client = Client()
+        client = self.client
         payload = {
             'name': 'Baha Badem',
             'birth_date': '2000-04-10',
@@ -271,7 +284,7 @@ class UsersRouteTestCase(TestCase):
         self.assertEqual(response['Content-Type'], 'application/json')
 
     def test_post_api_users_form_data(self):
-        client = Client()
+        client = self.client
         response = client.post('/api/users/', {
             'name': 'Mehmet Öz',
             'birth_date': '1999-10-20',
@@ -285,7 +298,7 @@ class UsersRouteTestCase(TestCase):
         self.assertEqual(data['user']['name'], 'Mehmet Öz')
 
     def test_get_api_users_lists_all_info(self):
-        client = Client()
+        client = self.client
         # Add 2 users first via POST /api/users/
         client.post('/api/users/', {
             'name': 'Ali Can',
@@ -318,13 +331,13 @@ class UsersRouteTestCase(TestCase):
         self.assertIn('school', first)
 
     def test_get_api_users_without_slash(self):
-        client = Client()
+        client = self.client
         response = client.get('/api/users')
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response['Content-Type'], 'application/json')
 
     def test_post_api_users_missing_fields_error(self):
-        client = Client()
+        client = self.client
         response = client.post('/api/users/', {
             'name': 'Eksik Kullanıcı'
         })
@@ -334,7 +347,7 @@ class UsersRouteTestCase(TestCase):
         self.assertEqual(data.get('status'), 'error')
 
     def test_post_api_users_invalid_date_error(self):
-        client = Client()
+        client = self.client
         response = client.post('/api/users/', {
             'name': 'Test',
             'birth_date': 'invalid-date',
@@ -347,7 +360,7 @@ class UsersRouteTestCase(TestCase):
         self.assertEqual(data.get('status'), 'error')
 
     def test_put_api_users_full_update(self):
-        client = Client()
+        client = self.client
         # Create a user first
         create_res = client.post(
             '/api/users/',
@@ -383,7 +396,7 @@ class UsersRouteTestCase(TestCase):
         self.assertEqual(data['user']['school'], 'Yeni Okul')
 
     def test_put_api_users_missing_field_error(self):
-        client = Client()
+        client = self.client
         create_res = client.post(
             '/api/users/',
             data=json.dumps({
@@ -407,7 +420,7 @@ class UsersRouteTestCase(TestCase):
         self.assertEqual(data.get('status'), 'error')
 
     def test_patch_api_users_partial_update_city(self):
-        client = Client()
+        client = self.client
         create_res = client.post(
             '/api/users/',
             data=json.dumps({
@@ -435,7 +448,7 @@ class UsersRouteTestCase(TestCase):
         self.assertEqual(data['user']['school'], 'Hacettepe Üniversitesi')
 
     def test_patch_api_users_partial_update_school_via_body_id(self):
-        client = Client()
+        client = self.client
         create_res = client.post(
             '/api/users/',
             data=json.dumps({
@@ -460,7 +473,7 @@ class UsersRouteTestCase(TestCase):
         self.assertEqual(data['user']['city'], 'İzmir')
 
     def test_put_patch_not_found(self):
-        client = Client()
+        client = self.client
         response = client.patch(
             '/api/users/99999/',
             data=json.dumps({'city': 'Bursa'}),
@@ -469,7 +482,7 @@ class UsersRouteTestCase(TestCase):
         self.assertEqual(response.status_code, 404)
 
     def test_delete_api_user_by_url(self):
-        client = Client()
+        client = self.client
         create_res = client.post(
             '/api/users/',
             data=json.dumps({
@@ -495,7 +508,7 @@ class UsersRouteTestCase(TestCase):
         self.assertEqual(get_res.status_code, 404)
 
     def test_delete_api_user_by_body_id(self):
-        client = Client()
+        client = self.client
         create_res = client.post(
             '/api/users/',
             data=json.dumps({
@@ -518,21 +531,21 @@ class UsersRouteTestCase(TestCase):
         self.assertEqual(data.get('status'), 'success')
 
     def test_delete_not_found(self):
-        client = Client()
+        client = self.client
         response = client.delete('/api/users/99999/')
         self.assertEqual(response.status_code, 404)
         data = response.json()
         self.assertEqual(data.get('status'), 'error')
 
     def test_delete_missing_id_error(self):
-        client = Client()
+        client = self.client
         response = client.delete('/api/users/')
         self.assertEqual(response.status_code, 400)
         data = response.json()
         self.assertEqual(data.get('status'), 'error')
 
     def test_api_users_invalid_method(self):
-        client = Client()
+        client = self.client
         response = client.trace('/api/users/')
         self.assertEqual(response.status_code, 405)
 
@@ -704,14 +717,14 @@ class DatabaseFactoryAndSeederTestCase(TestCase):
         self.assertIn("BAŞARIYLA TAMAMLANDI", output)
 
 
-class AnnouncementDatabaseCrudTestCase(TestCase):
+class AnnouncementDatabaseCrudTestCase(AuthenticatedRouteTestCase):
     """
     Announcement CRUD operasyonlarının doğrudan veritabanı (Django ORM / SQLite)
     üzerinde çalıştığını doğrulayan kapsamlı entegrasyon testleri.
     """
 
     def setUp(self):
-        self.client = Client()
+        super().setUp()
 
     def test_announcement_db_service_crud(self):
         # 1. CREATE via DB service
@@ -884,11 +897,12 @@ class JobPostingModelTestCase(TestCase):
         self.assertFalse(data["is_expired"])
 
 
-class JobPostingRoutesTestCase(TestCase):
+class JobPostingRoutesTestCase(AuthenticatedRouteTestCase):
     """
     Doğrudan (Direct) ve İç İçe (Nested) rotaların Web ve REST API entegrasyon testleri.
     """
     def setUp(self):
+        super().setUp()
         import datetime
         self.user = UserProfile.objects.create(
             name="Zeynep Kaya",
@@ -1224,11 +1238,12 @@ class ApplicationModelTestCase(TestCase):
         self.assertFalse(Application.objects.filter(id=app_id).exists())
 
 
-class ApplicationRoutesTestCase(TestCase):
+class ApplicationRoutesTestCase(AuthenticatedRouteTestCase):
     """
     Application Doğrudan (Direct) ve İç İçe (Nested: Job & User) Rotalar Entegrasyon Testleri.
     """
     def setUp(self):
+        super().setUp()
         import datetime
         self.employer = UserProfile.objects.create(
             name="Ahmet Şirketçi",

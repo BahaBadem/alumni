@@ -1,0 +1,4 @@
+{% extends "registration/base.html" %}
+{% load static %}
+{% block extra_head %}<link rel="stylesheet" href="{% static 'portal/account.css' %}">{% endblock %}
+{% block content %}<header class="page-banner"><div><h1>{% block portal_heading %}{% endblock %}</h1><p>{% block portal_intro %}{% endblock %}</p></div></header>{% block portal_content %}{% endblock %}{% endblock %}

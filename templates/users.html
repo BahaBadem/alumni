@@ -87,6 +87,7 @@
             </div>
 
             <form id="userForm">
+                {% csrf_token %}
                 <div class="form-grid">
                     <!-- Hücre 1: İsim -->
                     <div class="form-cell">
@@ -273,7 +274,7 @@
             try {
                 const res = await fetch('/api/users/', {
                     method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
+                    headers: { 'Content-Type': 'application/json', 'X-CSRFToken': userForm.querySelector('[name="csrfmiddlewaretoken"]').value },
                     body: JSON.stringify(payload)
                 });
                 const data = await res.json();
@@ -309,7 +310,7 @@
             try {
                 const res = await fetch('/api/users/' + id + '/', {
                     method: 'PUT',
-                    headers: { 'Content-Type': 'application/json' },
+                    headers: { 'Content-Type': 'application/json', 'X-CSRFToken': userForm.querySelector('[name="csrfmiddlewaretoken"]').value },
                     body: JSON.stringify(payload)
                 });
                 const data = await res.json();
@@ -353,7 +354,7 @@
             try {
                 const res = await fetch('/api/users/' + id + '/', {
                     method: 'PATCH',
-                    headers: { 'Content-Type': 'application/json' },
+                    headers: { 'Content-Type': 'application/json', 'X-CSRFToken': userForm.querySelector('[name="csrfmiddlewaretoken"]').value },
                     body: JSON.stringify(payload)
                 });
                 const data = await res.json();
@@ -378,7 +379,8 @@
 
             try {
                 const res = await fetch('/api/users/' + id + '/', {
-                    method: 'DELETE'
+                    method: 'DELETE',
+                    headers: { 'X-CSRFToken': userForm.querySelector('[name="csrfmiddlewaretoken"]').value }
                 });
                 const data = await res.json();
                 showResponse('📡 DELETE /api/users/' + id + '/ Yanıtı (Status: ' + res.status + '):', data);

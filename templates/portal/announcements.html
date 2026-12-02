@@ -1,0 +1,8 @@
+{% extends "portal/base.html" %}
+{% block title %}Duyurular{% endblock %}
+{% block portal_heading %}Topluluktan haberler.{% endblock %}
+{% block portal_intro %}Üniversite ve mezun ağına dair güncel duyurular.{% endblock %}
+{% block portal_content %}
+    <div class="personal-list">{% for announcement in page_obj %}<article class="card personal-record"><h2><a href="{% url 'announcement_detail' announcement.pk %}">{{ announcement.title }}</a></h2><p>{{ announcement.author }} · {{ announcement.category }} · {{ announcement.created_at|date:"d.m.Y" }}</p><p>{{ announcement.content|truncatewords:40 }}</p><a href="{% url 'announcement_detail' announcement.pk %}">Duyuruyu oku</a></article>{% empty %}<p class="empty-state">Henüz yayında bir duyuru bulunmuyor.</p>{% endfor %}</div>
+    {% include "partials/pagination.html" %}
+{% endblock %}

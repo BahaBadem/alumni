@@ -76,6 +76,10 @@
         nav a, .brand { display: inline-flex; align-items: center; min-height: 44px; }
         header nav a { color: var(--paper); font-size: .9rem; font-weight: 700; text-decoration: none; }
         header nav a:hover { text-decoration: underline; }
+        header nav a[aria-current="page"] { color: var(--lime); text-decoration: underline; }
+        .portal-logout { display: inline-flex; margin: 0; }
+        .portal-logout button { min-height: 44px; padding: 0; border: 0; background: transparent; color: var(--paper); font: 700 .9rem/1.5 Helvetica, Arial, sans-serif; cursor: pointer; }
+        .portal-logout button:hover { text-decoration: underline; }
 
         main { padding-block: 1.75rem 2rem; }
         .hero {
@@ -121,7 +125,7 @@
         .directory { margin-block: 1.65rem 1.5rem; }
         h2 { font-size: 1.25rem; line-height: 1.2; }
         .directory h2 { margin: 0 0 .7rem; }
-        .cards { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .75rem; }
+        .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); gap: .75rem; }
         .card {
             display: flex;
             flex-direction: column;
@@ -147,6 +151,9 @@
         .card h3 span { color: var(--link); }
         .card p { margin: 0; padding: .7rem .85rem .9rem; }
         .card:hover h3 { text-decoration: underline; }
+        .directory-empty { grid-column: 1 / -1; }
+        .directory-empty:hover h3 { text-decoration: none; }
+        .directory-empty > a { align-self: flex-start; min-height: 44px; padding: .1rem .85rem .8rem; }
         .alumni { --tint: var(--alumni); }
         .announcements { --tint: var(--announcements); }
         .jobs { --tint: var(--jobs); }
@@ -206,11 +213,7 @@
                 <span class="mark" aria-hidden="true">A</span> Alumni Portal
             </a>
             <nav aria-label="Ana gezinme">
-                <a href="{% url 'users_page' %}">Mezunlar</a>
-                <a href="{% url 'announcements_page' %}">Duyurular</a>
-                <a href="{% url 'jobs_page' %}">İş ilanları</a>
-                <a href="{% url 'applications_page' %}">Başvurular</a>
-                <a href="{% url 'about' %}">Hakkımızda</a>
+                {% include "partials/portal_nav_items.html" %}
             </nav>
         </div>
     </header>
@@ -220,7 +223,7 @@
             <div class="intro">
                 <h1 id="welcome">Üniversitenle <span>bağını sürdür.</span></h1>
                 <p>Mezun profillerini keşfet, kampüs haberlerini takip et ve yeni kariyer fırsatları bul.</p>
-                <a class="button sans" href="{% url 'jobs_page' %}">İş ve staj ilanlarını gör <span aria-hidden="true">↗</span></a>
+                <a class="button sans" href="{{ portal_primary_action.url }}">{{ portal_primary_action.label }}</a>
             </div>
             <figure class="campus">
                 <img src="{% static 'portal/campus.webp' %}" alt="Kampüs avlusunda birlikte yürüyen üç üniversiteli" fetchpriority="high">
@@ -230,22 +233,15 @@
         <section class="directory" aria-labelledby="portal-sections">
             <h2 id="portal-sections">Portal bölümleri</h2>
             <div class="cards">
-                <a class="card alumni" href="{% url 'users_page' %}">
-                    <h3>Mezunlar <span aria-hidden="true">↗</span></h3>
-                    <p>Mezun profillerini incele.</p>
-                </a>
-                <a class="card announcements" href="{% url 'announcements_page' %}">
-                    <h3>Duyurular <span aria-hidden="true">↗</span></h3>
-                    <p>Üniversite ve topluluk haberlerini oku.</p>
-                </a>
-                <a class="card jobs" href="{% url 'jobs_page' %}">
-                    <h3>İş ve staj ilanları <span aria-hidden="true">↗</span></h3>
-                    <p>Açık pozisyonları incele veya ilan yayımla.</p>
-                </a>
-                <a class="card applications" href="{% url 'applications_page' %}">
-                    <h3>Başvurular <span aria-hidden="true">↗</span></h3>
-                    <p>İlanlara yapılan başvuruları takip et.</p>
-                </a>
+                {% for card in portal_cards %}
+                    <a class="card {{ card.color }}" href="{{ card.url }}"><h3>{{ card.label }}</h3><p>{{ card.description }}</p></a>
+                {% empty %}
+                    <article class="card alumni directory-empty">
+                        <h3>{% if user.is_authenticated %}Üyelik durumunu kontrol et.{% else %}Topluluğa ilk adımını at.{% endif %}</h3>
+                        <p>{% if user.is_authenticated %}Üyelik durumunu hesabından takip edebilirsin.{% else %}Üye ağı ve kariyer fırsatlarına ulaşmak için kayıt ol.{% endif %}</p>
+                        <a href="{{ portal_primary_action.url }}">{{ portal_primary_action.label }}</a>
+                    </article>
+                {% endfor %}
             </div>
         </section>
 
@@ -268,8 +264,7 @@
         <div class="wrap footer">
             <span>Alumni Portal · Web Programlama</span>
             <nav aria-label="Ek bağlantılar">
-                <a href="{% url 'about' %}">Hakkımızda</a>
-                <a href="{% url 'swagger_ui' %}">API belgeleri</a>
+                {% include "partials/portal_footer_items.html" %}
             </nav>
         </div>
     </footer>

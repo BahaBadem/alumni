@@ -10,11 +10,13 @@ import json
 from django.shortcuts import render
 from django.http import HttpRequest, HttpResponse, JsonResponse, HttpResponseNotAllowed
 from django.views.decorators.http import require_http_methods
-from django.views.decorators.csrf import csrf_exempt
+from django.contrib.auth.decorators import login_not_required
+from django.views.decorators.csrf import ensure_csrf_cookie
 
 # MVC Controller Sınıfları
 from core.controllers.user_controller import UserController
 from core.controllers.api_user_controller import ApiUserController
+from core.controllers.portal_access import portal_web
 
 # Singleton Controller Örnekleri (Orkestrasyon & İş Mantığı)
 _api_user_controller = ApiUserController(use_in_memory=False)
@@ -24,6 +26,7 @@ _web_user_controller = UserController(use_in_memory=False)
 # ==============================================================================
 # DEMO & STATİK SAYFA VİEW'LARI
 # ==============================================================================
+@login_not_required
 def home(request: HttpRequest) -> HttpResponse:
     """
     Kök dizine (/) gelen istekleri yakalayıp 
@@ -32,6 +35,7 @@ def home(request: HttpRequest) -> HttpResponse:
     return render(request, "index.html")
 
 
+@login_not_required
 def about(request: HttpRequest) -> HttpResponse:
     """
     /about/ rotasına gelen istekleri yakalayıp 
@@ -40,6 +44,7 @@ def about(request: HttpRequest) -> HttpResponse:
     return render(request, "about.html")
 
 
+@login_not_required
 def hello(request: HttpRequest, name: str = "World") -> HttpResponse:
     """
     /hello rotasında 'Hello, World!',
@@ -48,6 +53,7 @@ def hello(request: HttpRequest, name: str = "World") -> HttpResponse:
     return HttpResponse(f"Hello, {name}!")
 
 
+@login_not_required
 def calculate_sum(request: HttpRequest, num1: int, num2: int) -> HttpResponse:
     """
     /sum/<num1>/<num2>/ rotasına gelen iki sayının toplamını ekrana basan view fonksiyonu.
@@ -57,6 +63,7 @@ def calculate_sum(request: HttpRequest, num1: int, num2: int) -> HttpResponse:
 
 
 @require_http_methods(["GET"])
+@login_not_required
 def health_check(request: HttpRequest) -> JsonResponse:
     """
     /api/healt veya /api/health rotasına GET isteği atıldığında 
@@ -73,14 +80,14 @@ def health_check(request: HttpRequest) -> JsonResponse:
 # ==============================================================================
 
 # 1. READ (Tümünü Listele)
-@csrf_exempt
+@portal_web('users')
 def user_list_view(request: HttpRequest) -> HttpResponse:
     """[CRUD: READ ALL] Kullanıcı listesini ve formunu HTML olarak sunar."""
     return _web_user_controller.list(request)
 
 
 # 2. CREATE (Yeni Kullanıcı Oluştur)
-@csrf_exempt
+@portal_web('users')
 def user_create_view(request: HttpRequest) -> HttpResponse:
     """[CRUD: CREATE] Form üzerinden yeni kullanıcı kaydı oluşturur (POST)."""
     if request.method == "POST":
@@ -89,28 +96,30 @@ def user_create_view(request: HttpRequest) -> HttpResponse:
 
 
 # 3. READ (Tekil Kullanıcı Detayı)
-@csrf_exempt
+@portal_web('users')
 def user_detail_view(request: HttpRequest, user_id: int) -> HttpResponse:
     """[CRUD: READ SINGLE] Belirtilen kullanıcının detayını HTML olarak sunar."""
     return _web_user_controller.detail(request, user_id=user_id)
 
 
 # 4. UPDATE (Kullanıcı Güncelle)
-@csrf_exempt
+@portal_web('users')
+@require_http_methods(['POST', 'PUT', 'PATCH'])
 def user_update_view(request: HttpRequest, user_id: int) -> HttpResponse:
     """[CRUD: UPDATE] Belirtilen kullanıcının bilgilerini günceller."""
     return _web_user_controller.update(request, user_id=user_id)
 
 
 # 5. DELETE (Kullanıcı Sil)
-@csrf_exempt
+@portal_web('users')
+@require_http_methods(['POST', 'DELETE'])
 def user_delete_view(request: HttpRequest, user_id: int) -> HttpResponse:
     """[CRUD: DELETE] Belirtilen kullanıcıyı siler."""
     return _web_user_controller.delete(request, user_id=user_id)
 
 
 # Ana Web Görünüm Giriş Noktası (Dispatcher)
-@csrf_exempt
+@portal_web('users')
 def user_web_view(request: HttpRequest, user_id: int = None) -> HttpResponse:
     """Web MVC ana giriş noktası (GET ve POST yönlendirmesi)."""
     return _web_user_controller.dispatch(request, user_id=user_id)
@@ -121,49 +130,46 @@ def user_web_view(request: HttpRequest, user_id: int = None) -> HttpResponse:
 # ==============================================================================
 
 # 1. READ (JSON Liste)
-@csrf_exempt
 def api_user_list_view(request: HttpRequest) -> JsonResponse:
     """[CRUD: READ ALL] Tüm kullanıcıları JSON listesi olarak döner (GET /api/users/)."""
     return _api_user_controller.list(request)
 
 
 # 2. CREATE (JSON ile Yeni Kayıt)
-@csrf_exempt
+@require_http_methods(['POST'])
 def api_user_create_view(request: HttpRequest) -> JsonResponse:
     """[CRUD: CREATE] JSON payload ile yeni kullanıcı oluşturur (POST /api/users/)."""
     return _api_user_controller.create(request)
 
 
 # 3. READ (Tekil JSON Detay)
-@csrf_exempt
 def api_user_detail_view(request: HttpRequest, user_id: int) -> JsonResponse:
     """[CRUD: READ SINGLE] Tekil kullanıcının detayını JSON olarak döner (GET /api/users/<id>/)."""
     return _api_user_controller.detail(request, user_id=user_id)
 
 
 # 4. UPDATE - PUT (Tam Güncelleme)
-@csrf_exempt
+@require_http_methods(['PUT'])
 def api_user_update_view(request: HttpRequest, user_id: int) -> JsonResponse:
     """[CRUD: UPDATE - PUT] Kullanıcı bilgilerini tamamen günceller (PUT /api/users/<id>/)."""
     return _api_user_controller.update(request, user_id=user_id)
 
 
 # 5. UPDATE - PATCH (Kısmi Güncelleme)
-@csrf_exempt
+@require_http_methods(['PATCH'])
 def api_user_patch_view(request: HttpRequest, user_id: int) -> JsonResponse:
     """[CRUD: UPDATE - PATCH] Kullanıcı bilgilerini kısmi günceller (PATCH /api/users/<id>/)."""
     return _api_user_controller.partial_update(request, user_id=user_id)
 
 
 # 6. DELETE (Silme)
-@csrf_exempt
+@require_http_methods(['DELETE'])
 def api_user_delete_view(request: HttpRequest, user_id: int = None) -> JsonResponse:
     """[CRUD: DELETE] Kullanıcıyı siler (DELETE /api/users/<id>/)."""
     return _api_user_controller.delete(request, user_id=user_id)
 
 
 # Ana API Görünüm Giriş Noktası (Dispatcher)
-@csrf_exempt
 def user_api_view(request: HttpRequest, user_id: int = None) -> JsonResponse:
     """REST API ana giriş noktası (GET, POST, PUT, PATCH, DELETE yönlendirmesi)."""
     return _api_user_controller.dispatch(request, user_id=user_id)
@@ -177,6 +183,8 @@ api_users_view = user_api_view
 # ==============================================================================
 # SWAGGER & API DOKÜMANTASYON VİEW'LARI
 # ==============================================================================
+@login_not_required
+@ensure_csrf_cookie
 def swagger_ui_view(request: HttpRequest) -> HttpResponse:
     """
     /api/swagger rotasında Swagger UI arayüzünü render eden view.
@@ -184,6 +192,7 @@ def swagger_ui_view(request: HttpRequest) -> HttpResponse:
     return render(request, "swagger.html")
 
 
+@login_not_required
 def swagger_json_view(request: HttpRequest) -> JsonResponse:
     """
     /api/swagger.json rotasında kök dizindeki swagger.json dosyasını

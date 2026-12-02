@@ -1,0 +1,8 @@
+{% extends "account/base.html" %}
+{% block account_heading %}İlanlarım{% endblock %}
+{% block account_intro %}Paylaştığın fırsatları ve bu ilanlara gelen başvuruları yönet.{% endblock %}
+{% block account_content %}
+    <div class="personal-toolbar"><a class="btn" href="{% url 'my_job_create' %}">Yeni ilan oluştur</a></div>
+    <div class="personal-list">{% for job in page_obj %}<article class="card personal-record"><div class="record-heading"><div><h2>{{ job.title }}</h2><p>{{ job.company_name }} · {{ job.location|default:"Konum belirtilmedi" }}</p></div><span class="personal-status">{% if not job.is_active %}Yayında değil{% elif job.is_expired %}Süresi doldu{% else %}Yayında{% endif %}</span></div><p>{{ job.received_count }} başvuru · {{ job.get_employment_type_display }}</p><div class="account-links"><a href="{% url 'my_job_edit' job.pk %}">İlanı düzenle</a><a href="{% url 'received_applications' job.pk %}">Gelen başvurular</a>{% if job.is_active %}<form method="post" action="{% url 'my_job_close' job.pk %}">{% csrf_token %}<button type="submit" class="btn-secondary">Yayından kaldır</button></form>{% endif %}</div></article>{% empty %}<div class="empty-state"><h2>Henüz ilan paylaşmadın.</h2><p>Topluluğunla yeni bir iş veya staj fırsatı paylaşabilirsin.</p></div>{% endfor %}</div>
+    {% include "partials/pagination.html" %}
+{% endblock %}

@@ -1,0 +1,11 @@
+{% extends "account/base.html" %}
+{% block account_heading %}Başvurularım{% endblock %}
+{% block account_intro %}Gönderdiğin başvuruları ve güncel durumlarını takip et.{% endblock %}
+{% block account_content %}
+    <form method="get" class="filter-card"><label for="application-status">Başvuru durumu</label><select id="application-status" name="status"><option value="">Tüm durumlar</option>{% for value,label in statuses %}<option value="{{ value }}"{% if status_filter == value %} selected{% endif %}>{{ label }}</option>{% endfor %}</select><button class="btn" type="submit">Filtrele</button></form>
+    <div class="personal-list">
+        {% for application in page_obj %}<article class="card personal-record"><div class="record-heading"><div><h2><a href="{% url 'my_application_detail' application.pk %}">{{ application.job.title }}</a></h2><p>{{ application.job.company_name }}</p></div><span class="personal-status status-{{ application.status|lower }}">{{ application.get_status_display }}</span></div><p>Başvuru tarihi: {{ application.created_at|date:"d.m.Y H:i" }}</p><a href="{% url 'my_application_detail' application.pk %}">Başvuruyu incele</a></article>
+        {% empty %}<div class="empty-state"><h2>Henüz bir başvuru bulunmuyor.</h2><p>Uygun iş ve staj ilanlarını inceleyerek başlayabilirsin.</p><a class="btn" href="{% url 'jobs_page' %}">İlanları keşfet</a></div>{% endfor %}
+    </div>
+    {% include "partials/pagination.html" %}
+{% endblock %}

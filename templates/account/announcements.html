@@ -1,0 +1,8 @@
+{% extends "account/base.html" %}
+{% block account_heading %}Duyurularım{% endblock %}
+{% block account_intro %}Toplulukla paylaştığın duyuruları düzenle.{% endblock %}
+{% block account_content %}
+    <div class="personal-toolbar"><a class="btn" href="{% url 'my_announcement_create' %}">Yeni duyuru oluştur</a></div>
+    <div class="personal-list">{% for announcement in page_obj %}<article class="card personal-record"><div class="record-heading"><h2>{{ announcement.title }}</h2><span class="personal-status">{% if announcement.is_active %}Yayında{% else %}Yayında değil{% endif %}</span></div><p>{{ announcement.category }} · {{ announcement.created_at|date:"d.m.Y" }}</p><p>{{ announcement.content|truncatewords:35 }}</p><div class="account-links"><a href="{% url 'my_announcement_edit' announcement.pk %}">Duyuruyu düzenle</a>{% if announcement.is_active %}<form method="post" action="{% url 'my_announcement_archive' announcement.pk %}">{% csrf_token %}<button class="btn-secondary" type="submit">Yayından kaldır</button></form>{% endif %}</div></article>{% empty %}<div class="empty-state"><h2>Henüz bir duyuru paylaşmadın.</h2><p>İlk duyurunu oluşturabilirsin.</p></div>{% endfor %}</div>
+    {% include "partials/pagination.html" %}
+{% endblock %}

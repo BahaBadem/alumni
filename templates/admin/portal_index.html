@@ -1,0 +1,61 @@
+{% extends "admin/base_site.html" %}
+{% block bodyclass %}{{ block.super }} portal-dashboard{% endblock %}
+{% block coltype %}colM{% endblock %}
+{% block nav-breadcrumbs %}{% endblock %}
+{% block nav-sidebar %}{% endblock %}
+{% block content %}
+    <section class="admin-welcome" aria-labelledby="dashboard-title">
+        <div>
+            <p class="admin-eyebrow">TOPLULUK YÖNETİMİ</p>
+            <h1 id="dashboard-title">Portalın kontrolü sende.</h1>
+            <p>Üyelik taleplerini değerlendir, kullanıcıları ve içerikleri yönet.</p>
+        </div>
+        <a class="admin-button admin-button-light" href="{% url 'home' %}">Portala dön</a>
+    </section>
+
+    <section class="admin-stat-grid" aria-label="Portal özeti">
+        <a class="admin-stat admin-sage" href="{% url 'admin:core_userprofile_changelist' %}"><span>Kayıtlı profil</span><strong>{{ profile_count }}</strong><span>Profilleri yönet</span></a>
+        <a class="admin-stat admin-salmon" href="{% url 'admin:core_announcement_changelist' %}"><span>Duyuru</span><strong>{{ announcement_count }}</strong><span>Duyuruları yönet</span></a>
+        <a class="admin-stat admin-sky" href="{% url 'admin:core_jobposting_changelist' %}"><span>İş ve staj ilanı</span><strong>{{ job_count }}</strong><span>İlanları yönet</span></a>
+        <a class="admin-stat admin-lavender" href="{% url 'admin:core_application_changelist' %}"><span>Başvuru</span><strong>{{ application_count }}</strong><span>Başvuruları yönet</span></a>
+    </section>
+
+    <div class="admin-dashboard-grid">
+        <section class="admin-panel" aria-labelledby="pending-title">
+            <div class="admin-panel-heading">
+                <h2 id="pending-title">Üyelik talepleri <span class="admin-count">{{ pending_count }}</span></h2>
+                <a href="{% url 'admin:core_userprofile_changelist' %}?membership_status__exact=PENDING">Tümünü gör</a>
+            </div>
+            {% for profile in pending_memberships %}
+                <article class="admin-membership">
+                    <div class="admin-member-info">
+                        <h3><a href="{% url 'admin:core_userprofile_change' profile.pk %}">{{ profile.name }}</a></h3>
+                        <p>{{ profile.school }}</p>
+                        <p>{{ profile.auth_user.email|default:"Giriş hesabı bağlı değil" }}</p>
+                        <span class="admin-role-label">{{ profile.get_requested_role_display }}</span>
+                    </div>
+                    {% if perms.core.approve_membership %}
+                        <div class="admin-membership-actions">
+                            <form method="post" action="{% url 'admin:review_membership' profile.pk 'approve' %}">{% csrf_token %}<button class="admin-button" type="submit">Onayla</button></form>
+                            <form method="post" action="{% url 'admin:review_membership' profile.pk 'reject' %}">{% csrf_token %}<button class="admin-button admin-button-secondary" type="submit">Reddet</button></form>
+                        </div>
+                    {% endif %}
+                </article>
+            {% empty %}
+                <div class="admin-empty"><h3>Bekleyen talep yok.</h3><p>Yeni üyelik talepleri burada görünecek.</p></div>
+            {% endfor %}
+        </section>
+
+        <aside class="admin-panel" aria-labelledby="manage-title">
+            <div class="admin-panel-heading"><h2 id="manage-title">Yönetim araçları</h2></div>
+            <div class="admin-quick-links">
+                <a href="{% url 'admin:auth_user_changelist' %}"><strong>Kullanıcılar ve roller</strong><span>Hesap durumlarını ve yönetici rollerini düzenle.</span></a>
+                <a href="{% url 'admin:auth_user_add' %}"><strong>Yeni hesap</strong><span>Yeni bir kullanıcı hesabı oluştur.</span></a>
+                <a href="{% url 'admin:core_announcement_add' %}"><strong>Duyuru yayımla</strong><span>Topluluğunla yeni bir haber paylaş.</span></a>
+                <a href="{% url 'admin:core_jobposting_add' %}"><strong>İlan ekle</strong><span>Yeni bir iş veya staj fırsatı oluştur.</span></a>
+                <a href="{% url 'admin:password_change' %}"><strong>Şifreni değiştir</strong><span>Kendi hesabının şifresini güncelle.</span></a>
+            </div>
+        </aside>
+    </div>
+{% endblock %}
+{% block sidebar %}{% endblock %}

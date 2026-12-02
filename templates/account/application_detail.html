@@ -1,0 +1,13 @@
+{% extends "account/base.html" %}
+{% block account_heading %}{{ application.job.title }}{% endblock %}
+{% block account_intro %}{{ application.job.company_name }} · Başvuru tarihi {{ application.created_at|date:"d.m.Y" }}{% endblock %}
+{% block account_content %}
+    <div class="card user-form-panel">
+        <div class="record-heading"><h2>Başvuru bilgilerin</h2><span class="personal-status status-{{ application.status|lower }}">{{ application.get_status_display }}</span></div>
+        {% include "partials/auth_errors.html" %}
+        {% if application.status == 'PENDING' %}
+            <form method="post" class="auth-form user-form">{% csrf_token %}<input type="hidden" name="action" value="update">{% for field in form %}{% include "partials/auth_field.html" with field=field %}{% endfor %}<button class="btn" type="submit">Başvuruyu güncelle</button></form>
+        {% else %}<dl class="account-details"><div><dt>Ön yazı</dt><dd>{{ application.cover_letter|default:"Ön yazı eklenmedi."|linebreaksbr }}</dd></div><div><dt>Özgeçmiş</dt><dd>{% if application.resume_url %}<a href="{{ application.resume_url }}" target="_blank" rel="noopener noreferrer">Özgeçmişi aç</a>{% else %}Bağlantı eklenmedi.{% endif %}</dd></div></dl>{% endif %}
+        <div class="account-links"><a href="{% url 'my_applications' %}">Başvurularıma dön</a>{% if application.status == 'PENDING' or application.status == 'IN_REVIEW' %}<form method="post">{% csrf_token %}<input type="hidden" name="action" value="withdraw"><button class="btn-secondary" type="submit">Başvuruyu geri çek</button></form>{% endif %}</div>
+    </div>
+{% endblock %}

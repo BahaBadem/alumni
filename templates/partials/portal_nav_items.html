@@ -1,0 +1,7 @@
+{% for item in navigation_items %}
+    {% if item.method == "post" %}
+        <form class="portal-logout" method="post" action="{{ item.url }}">{% csrf_token %}<button type="submit">{{ item.label }}</button></form>
+    {% else %}
+        <a href="{{ item.url }}"{% if item.active %} aria-current="page"{% endif %}>{{ item.label }}</a>
+    {% endif %}
+{% endfor %}

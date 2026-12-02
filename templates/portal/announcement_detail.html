@@ -1,0 +1,5 @@
+{% extends "portal/base.html" %}
+{% block title %}{{ announcement.title }}{% endblock %}
+{% block portal_heading %}{{ announcement.title }}{% endblock %}
+{% block portal_intro %}{{ announcement.author }} · {{ announcement.created_at|date:"d.m.Y" }}{% endblock %}
+{% block portal_content %}<article class="card personal-record"><p class="personal-status">{{ announcement.category }}</p><div class="readable-content">{{ announcement.content|linebreaksbr }}</div><a href="{% url 'announcements_page' %}">Duyurulara dön</a></article>{% endblock %}

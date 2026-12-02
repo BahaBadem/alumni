@@ -8,6 +8,10 @@ ve View katmanlarına bağlanmıştır.
 
 from django.contrib import admin
 from django.urls import path, include
+from django.contrib.auth.views import LoginView, LogoutView
+from core.controllers.auth_controller import RegistrationController, account_view
+from core.forms import PortalAuthenticationForm
+from core.controllers import user_space_controller as space_pages
 
 # Demo & Dokümantasyon View'ları
 from .views import (
@@ -42,6 +46,28 @@ urlpatterns = [
     path('', home, name='home'),
     path('about/', about, name='about'),
     path('about', about),
+    path('register/', RegistrationController.as_view(), name='register'),
+    path('login/', LoginView.as_view(
+        template_name='registration/login.html', authentication_form=PortalAuthenticationForm,
+        redirect_authenticated_user=True,
+    ), name='login'),
+    path('logout/', LogoutView.as_view(next_page='home'), name='logout'),
+    path('account/', account_view, name='account'),
+    path('account/profile/', space_pages.profile_edit, name='account_profile'),
+    path('account/security/', space_pages.AccountPasswordChangeView.as_view(), name='account_security'),
+    path('account/applications/', space_pages.my_applications, name='my_applications'),
+    path('account/applications/<int:application_id>/', space_pages.my_application_detail, name='my_application_detail'),
+    path('account/jobs/', space_pages.my_jobs, name='my_jobs'),
+    path('account/jobs/create/', space_pages.my_job_edit, name='my_job_create'),
+    path('account/jobs/<int:job_id>/edit/', space_pages.my_job_edit, name='my_job_edit'),
+    path('account/jobs/<int:job_id>/close/', space_pages.my_job_close, name='my_job_close'),
+    path('account/jobs/<int:job_id>/applications/', space_pages.received_applications, name='received_applications'),
+    path('account/jobs/<int:job_id>/applications/<int:application_id>/review/', space_pages.review_received_application, name='review_received_application'),
+    path('account/announcements/', space_pages.my_announcements, name='my_announcements'),
+    path('account/announcements/create/', space_pages.my_announcement_edit, name='my_announcement_create'),
+    path('account/announcements/<int:announcement_id>/edit/', space_pages.my_announcement_edit, name='my_announcement_edit'),
+    path('account/announcements/<int:announcement_id>/archive/', space_pages.my_announcement_archive, name='my_announcement_archive'),
+    path('jobs/<int:job_id>/apply/', space_pages.apply_to_job, name='apply_to_job'),
 
     # --------------------------------------------------------------------------
     # 2. DEMO & YARDIMCI ROTALAR
@@ -230,3 +256,5 @@ urlpatterns = [
     path('api/users/<int:user_id>/applications/<int:application_id>/patch/', ApiApplicationController.as_view(), name='api_user_application_patch_explicit'),
     path('api/users/<int:user_id>/applications/<int:application_id>/delete/', ApiApplicationController.as_view(), name='api_user_application_delete_explicit'),
 ]
+
+handler403 = 'core.controllers.user_space_controller.permission_denied'

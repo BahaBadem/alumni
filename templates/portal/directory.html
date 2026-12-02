@@ -1,0 +1,9 @@
+{% extends "portal/base.html" %}
+{% block title %}Mezunlar{% endblock %}
+{% block portal_heading %}Mezunlarla bağlantıda kal.{% endblock %}
+{% block portal_intro %}Topluluğundaki insanları keşfet.{% endblock %}
+{% block portal_content %}
+    <form method="get" class="filter-card"><label for="directory-query">Ad, şehir veya üniversite</label><input id="directory-query" name="q" value="{{ query }}" maxlength="100"><button class="btn" type="submit">Ara</button></form>
+    <div class="directory-grid">{% for member in page_obj %}<article class="card personal-record"><h2>{{ member.name }}</h2><p>{{ member.school }}</p><p>{{ member.city }}</p></article>{% empty %}<p class="empty-state">Aramana uygun bir profil bulunamadı.</p>{% endfor %}</div>
+    {% include "partials/pagination.html" %}
+{% endblock %}

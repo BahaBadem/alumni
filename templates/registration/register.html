@@ -1,0 +1,72 @@
+{% extends "registration/base.html" %}
+{% load static %}
+{% block title %}Kayıt ol{% endblock %}
+{% block content %}
+    <div class="auth-layout">
+        <aside class="auth-intro" aria-labelledby="join-title">
+            <div class="auth-intro-copy">
+                <p class="auth-eyebrow">ALUMNI TOPLULUĞU</p>
+                <h1 id="join-title">Aynı kampüs.<br><span>Yeni bağlar.</span></h1>
+                <p>Üniversite hayatından iş hayatına, topluluğunla bağlantıda kal.</p>
+                <ul class="auth-benefits">
+                    <li>Üniversitenden insanları keşfet.</li>
+                    <li>İş ve staj fırsatlarını takip et.</li>
+                    <li>Kampüsten gelen haberleri kaçırma.</li>
+                </ul>
+                <div class="auth-note">
+                    <strong>Sana uygun üyelik.</strong>
+                    <p>Öğrenci, mezun veya akademisyen olarak katıl. Üyelik türün, yönetici onayıyla hesabına tanımlanır.</p>
+                </div>
+            </div>
+            <img class="auth-campus" src="{% static 'portal/campus.webp' %}" alt="Üniversite kampüsünde birlikte yürüyen öğrenciler" width="640" height="480">
+        </aside>
+
+        <section class="auth-panel" aria-labelledby="form-title">
+            <div class="auth-panel-heading">
+                <h2 id="form-title">Hesabını oluştur.</h2>
+                <p>Zaten hesabın var mı? <a href="{% url 'login' %}">Giriş yap</a></p>
+            </div>
+            {% include "partials/auth_errors.html" %}
+            <form method="post" action="{% url 'register' %}" class="auth-form" data-registration-form>
+                {% csrf_token %}
+                <p class="field-help required-note">Tüm alanlar zorunludur.</p>
+                <fieldset>
+                    <legend>Kişisel bilgilerin</legend>
+                    {% include "partials/auth_field.html" with field=form.name %}
+                    {% include "partials/auth_field.html" with field=form.email %}
+                    <div class="auth-field-grid">
+                        {% include "partials/auth_field.html" with field=form.birth_date %}
+                        {% include "partials/auth_field.html" with field=form.city %}
+                    </div>
+                    {% include "partials/auth_field.html" with field=form.school %}
+                </fieldset>
+                <fieldset id="id_requested_role" class="membership-fieldset{% if form.requested_role.errors %} has-error{% endif %}" aria-describedby="membership-help{% if form.requested_role.errors %} id_requested_role_error{% endif %}">
+                    <legend>Topluluğa nasıl katılıyorsun?</legend>
+                    <div class="membership-options">
+                        {% for option in form.requested_role %}
+                            <label class="membership-option" for="{{ option.id_for_label }}">
+                                {{ option.tag }}<span>{{ option.choice_label }}</span>
+                            </label>
+                        {% endfor %}
+                    </div>
+                    <p id="membership-help" class="field-help" aria-live="polite">Üyelik türünü seç. Talebin yönetici tarafından değerlendirilecek.</p>
+                    {% if form.requested_role.errors %}
+                        <ul class="field-errors" id="id_requested_role_error">{% for error in form.requested_role.errors %}<li>{{ error }}</li>{% endfor %}</ul>
+                    {% endif %}
+                </fieldset>
+                <fieldset>
+                    <legend>Hesabını koru</legend>
+                    <button type="button" class="password-toggle" data-password-toggle="id_password1,id_password2" aria-controls="id_password1 id_password2" aria-pressed="false" hidden>Şifreleri göster</button>
+                    <div class="auth-field-grid">
+                        {% include "partials/auth_field.html" with field=form.password1 %}
+                        {% include "partials/auth_field.html" with field=form.password2 %}
+                    </div>
+                </fieldset>
+                <div class="auth-submit-area">
+                    <button class="btn auth-submit" type="submit" data-submit-button>Hesap oluştur</button>
+                    <p class="field-help">Kayıt tamamlanınca hesabın açılır ve üyelik talebin onaya iletilir.</p>
+                </div>
+            </form>
+        </section>
+    </div>
+{% endblock %}

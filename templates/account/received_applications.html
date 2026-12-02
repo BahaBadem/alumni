@@ -1,0 +1,10 @@
+{% extends "account/base.html" %}
+{% block account_heading %}Gelen başvurular{% endblock %}
+{% block account_intro %}{{ job.title }} · {{ job.company_name }}{% endblock %}
+{% block account_content %}
+    <div class="personal-toolbar"><a href="{% url 'my_jobs' %}">İlanlarıma dön</a></div>
+    <div class="personal-list">{% for application in page_obj %}<article class="card personal-record"><div class="record-heading"><div><h2>{{ application.applicant.name }}</h2><p>{{ application.applicant.school }} · {{ application.created_at|date:"d.m.Y H:i" }}</p></div><span class="personal-status status-{{ application.status|lower }}">{{ application.get_status_display }}</span></div><p class="application-cover">{{ application.cover_letter|default:"Ön yazı eklenmedi."|linebreaksbr }}</p>{% if application.resume_url %}<a href="{{ application.resume_url }}" target="_blank" rel="noopener noreferrer">Özgeçmişi aç</a>{% endif %}
+        {% if application.status == 'PENDING' or application.status == 'IN_REVIEW' %}<form method="post" class="review-form" action="{% url 'review_received_application' job.pk application.pk %}">{% csrf_token %}<label for="review-{{ application.pk }}">Değerlendirme</label><select id="review-{{ application.pk }}" name="status"><option value="IN_REVIEW">İncelemeye al</option><option value="ACCEPTED">Kabul et</option><option value="REJECTED">Reddet</option></select><button class="btn" type="submit">Durumu güncelle</button></form>{% endif %}
+    </article>{% empty %}<div class="empty-state"><h2>Bu ilana henüz başvuru gelmedi.</h2><p>Yeni başvurular burada listelenecek.</p></div>{% endfor %}</div>
+    {% include "partials/pagination.html" %}
+{% endblock %}

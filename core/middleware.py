@@ -1,10 +1,13 @@
 import logging
 from time import perf_counter_ns, strftime
 
+from django.contrib.auth.middleware import LoginRequiredMiddleware
 from django.http import JsonResponse
 from django.shortcuts import render
 from django.utils.cache import add_never_cache_headers
 from django.utils.encoding import escape_uri_path
+from django.views.csrf import csrf_failure as django_csrf_failure
+from core.services.admin_service import is_portal_admin
 
 
 logger = logging.getLogger(__name__)
@@ -12,6 +15,52 @@ logger = logging.getLogger(__name__)
 
 def _is_api_request(request):
     return request.path_info == "/api" or request.path_info.startswith("/api/")
+
+
+class AuthMiddleware(LoginRequiredMiddleware):
+    """Açıkça public işaretlenmeyen view'larda aktif oturum gerektirir."""
+
+    def process_view(self, request, view_func, view_args, view_kwargs):
+        if (
+            getattr(view_func, 'login_required', True)
+            and request.user.is_authenticated
+            and not request.user.is_active
+        ):
+            return self.handle_no_permission(request, view_func)
+        response = super().process_view(request, view_func, view_args, view_kwargs)
+        parts = request.path_info.strip('/').split('/')
+        if response is None and len(parts) > 1 and parts[0] == 'api' and parts[1] in {'users', 'jobs', 'announcements', 'applications'}:
+            if not is_portal_admin(request.user):
+                return JsonResponse({'status': 'error', 'message': 'Bu yönetim API’si için yönetici rolü gerekiyor.'}, status=403)
+        return response
+
+    def handle_no_permission(self, request, view_func):
+        if _is_api_request(request):
+            response = JsonResponse(
+                {'status': 'error', 'message': 'Bu işlem için giriş yapmalısınız.'},
+                status=401,
+            )
+        else:
+            response = super().handle_no_permission(request, view_func)
+        add_never_cache_headers(response)
+        return response
+
+    def process_response(self, request, response):
+        match = getattr(request, 'resolver_match', None)
+        if match is not None and getattr(match.func, 'login_required', True):
+            add_never_cache_headers(response)
+        return response
+
+
+def csrf_failure(request, reason=''):
+    if not _is_api_request(request):
+        return django_csrf_failure(request, reason=reason)
+    response = JsonResponse(
+        {'status': 'error', 'message': 'Güvenlik doğrulaması başarısız. Sayfayı yenileyip tekrar deneyin.'},
+        status=403,
+    )
+    add_never_cache_headers(response)
+    return response
 
 
 def log_requests(get_response):

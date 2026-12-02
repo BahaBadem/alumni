@@ -35,6 +35,15 @@
                 url: "/api/swagger.json",
                 dom_id: '#swagger-ui',
                 deepLinking: true,
+                requestInterceptor: function(request) {
+                    request.credentials = 'same-origin';
+                    const target = new URL(request.url, window.location.href);
+                    if (target.origin === window.location.origin && !['GET', 'HEAD', 'OPTIONS'].includes(request.method.toUpperCase())) {
+                        const token = document.cookie.split('; ').find(row => row.startsWith('csrftoken='));
+                        if (token) request.headers['X-CSRFToken'] = decodeURIComponent(token.slice('csrftoken='.length));
+                    }
+                    return request;
+                },
                 presets: [
                     SwaggerUIBundle.presets.apis,
                     SwaggerUIStandalonePreset

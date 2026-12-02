@@ -81,6 +81,9 @@ a { color: var(--link); text-underline-offset: .22em; }
     font: 1.35rem Georgia, serif;
 }
 .portal-nav { display: flex; flex-wrap: wrap; gap: 0 clamp(.65rem, 2vw, 1.5rem); }
+.portal-logout { margin: 0; display: inline-flex; }
+.portal-logout button { padding: 0; min-height: 44px; border: 0; background: transparent; color: var(--paper); font: 700 .9rem/1.5 var(--sans); cursor: pointer; }
+.portal-logout button:hover { color: var(--lime); text-decoration: underline; }
 .portal-header a { color: var(--paper); }
 .portal-header .portal-nav a {
     font-size: .9rem;

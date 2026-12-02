@@ -2,10 +2,19 @@
   "openapi": "3.0.0",
   "info": {
     "title": "Alumni Portal REST API",
-    "version": "1.0.0",
-    "description": "Alumni Portal Web Programming Dönem Projesi REST API Dokümantasyonu.\n\nNOT: Projeye veya rotalara güncelleme geldikçe bu swagger.json dosyasının güncellenmesi gerekmektedir."
+    "version": "1.2.0",
+    "description": "Alumni Portal Web Programming Dönem Projesi REST API Dokümantasyonu.\n\nNOT: Projeye veya rotalara güncelleme geldikçe bu swagger.json dosyasının güncellenmesi gerekmektedir.\n\nKullanıcı, ilan, duyuru ve başvuru iş API’leri yönetim kapsamındadır. Aktif oturum, is_staff ve ADMIN grubu (veya teknik superuser) gerektirir. Topluluk üyeleri kişisel işlemler için /account/ HTML sayfalarını kullanır. Rol yoksa JSON 403; oturum yoksa JSON 401; yazma isteklerinde ayrıca CSRF doğrulaması gerekir."
   },
+  "security": [
+    {
+      "sessionAuth": []
+    }
+  ],
   "servers": [
+    {
+      "url": "/",
+      "description": "Geçerli uygulama sunucusu"
+    },
     {
       "url": "http://127.0.0.1:8000",
       "description": "Yerel Geliştirme Sunucusu (IPv4)"
@@ -32,7 +41,10 @@
   "paths": {
     "/api/healt/": {
       "get": {
-        "tags": ["Health"],
+        "security": [],
+        "tags": [
+          "Health"
+        ],
         "summary": "Sistem Sağlık Kontrolü (Health Check)",
         "description": "Servisin çalışır durumda olduğunu doğrulamak için JSON durum çıktısı döndürür.",
         "responses": {
@@ -55,10 +67,15 @@
     },
     "/api/users/": {
       "get": {
-        "tags": ["Users"],
+        "tags": [
+          "Users"
+        ],
         "summary": "Tüm Kullanıcıları Listele",
-        "description": "Veritabanındaki tüm kayıtlı kullanıcıların tüm bilgilerini (isim, doğum tarihi, şehir, okul vb.) JSON listesi halinde döndürür.",
+        "description": "Veritabanındaki tüm kayıtlı kullanıcıların tüm bilgilerini (isim, doğum tarihi, şehir, okul vb.) JSON listesi halinde döndürür. Yönetim işlemi: aktif staff ADMIN hesabı veya teknik superuser gerektirir.",
         "responses": {
+          "401": {
+            "$ref": "#/components/responses/AuthenticationRequired"
+          },
           "200": {
             "description": "Kullanıcı listesi başarıyla getirildi",
             "content": {
@@ -68,13 +85,25 @@
                 }
               }
             }
+          },
+          "403": {
+            "$ref": "#/components/responses/PermissionDenied"
           }
-        }
+        },
+        "x-required-role": "ADMIN"
       },
       "post": {
-        "tags": ["Users"],
+        "security": [
+          {
+            "sessionAuth": [],
+            "csrfToken": []
+          }
+        ],
+        "tags": [
+          "Users"
+        ],
         "summary": "Yeni Kullanıcı Kaydet",
-        "description": "İsim, doğum tarihi, şehir ve okul bilgileriyle veritabanına yeni bir kullanıcı kaydeder.",
+        "description": "İsim, doğum tarihi, şehir ve okul bilgileriyle veritabanına yeni bir kullanıcı kaydeder. Yönetim işlemi: aktif staff ADMIN hesabı veya teknik superuser gerektirir.",
         "requestBody": {
           "required": true,
           "content": {
@@ -92,6 +121,12 @@
           }
         },
         "responses": {
+          "401": {
+            "$ref": "#/components/responses/AuthenticationRequired"
+          },
+          "403": {
+            "$ref": "#/components/responses/PermissionDenied"
+          },
           "201": {
             "description": "Kullanıcı başarıyla kaydedildi",
             "content": {
@@ -112,12 +147,21 @@
               }
             }
           }
-        }
+        },
+        "x-required-role": "ADMIN"
       },
       "delete": {
-        "tags": ["Users"],
+        "security": [
+          {
+            "sessionAuth": [],
+            "csrfToken": []
+          }
+        ],
+        "tags": [
+          "Users"
+        ],
         "summary": "Tüm Kullanıcıları veya Gövdeden ID ile Sil",
-        "description": "'?all=true' parametresi ile tüm kayıtları silebilir veya gövdede '{ \"id\": N }' ile tekil kayıt silebilir.",
+        "description": "'?all=true' parametresi ile tüm kayıtları silebilir veya gövdede '{ \"id\": N }' ile tekil kayıt silebilir. Yönetim işlemi: aktif staff ADMIN hesabı veya teknik superuser gerektirir.",
         "parameters": [
           {
             "name": "all",
@@ -130,6 +174,12 @@
           }
         ],
         "responses": {
+          "401": {
+            "$ref": "#/components/responses/AuthenticationRequired"
+          },
+          "403": {
+            "$ref": "#/components/responses/PermissionDenied"
+          },
           "200": {
             "description": "Silme işlemi başarılı",
             "content": {
@@ -143,14 +193,17 @@
           "400": {
             "description": "Silinecek ID belirtilmedi"
           }
-        }
+        },
+        "x-required-role": "ADMIN"
       }
     },
     "/api/users/{user_id}/": {
       "get": {
-        "tags": ["Users"],
+        "tags": [
+          "Users"
+        ],
         "summary": "Belirli Kullanıcı Detayı",
-        "description": "ID numarası verilen kullanıcının detaylarını getirir.",
+        "description": "ID numarası verilen kullanıcının detaylarını getirir. Yönetim işlemi: aktif staff ADMIN hesabı veya teknik superuser gerektirir.",
         "parameters": [
           {
             "name": "user_id",
@@ -163,6 +216,9 @@
           }
         ],
         "responses": {
+          "401": {
+            "$ref": "#/components/responses/AuthenticationRequired"
+          },
           "200": {
             "description": "Kullanıcı bulundu",
             "content": {
@@ -175,13 +231,25 @@
           },
           "404": {
             "description": "Kullanıcı bulunamadı"
+          },
+          "403": {
+            "$ref": "#/components/responses/PermissionDenied"
           }
-        }
+        },
+        "x-required-role": "ADMIN"
       },
       "put": {
-        "tags": ["Users"],
+        "security": [
+          {
+            "sessionAuth": [],
+            "csrfToken": []
+          }
+        ],
+        "tags": [
+          "Users"
+        ],
         "summary": "Kullanıcı Bilgilerini Tam Güncelle (PUT)",
-        "description": "Kullanıcının tüm hücrelerini (isim, doğum tarihi, şehir, okul) tamamen yeni değerlerle günceller. Tüm alanlar zorunludur.",
+        "description": "Kullanıcının tüm hücrelerini (isim, doğum tarihi, şehir, okul) tamamen yeni değerlerle günceller. Tüm alanlar zorunludur. Yönetim işlemi: aktif staff ADMIN hesabı veya teknik superuser gerektirir.",
         "parameters": [
           {
             "name": "user_id",
@@ -204,6 +272,12 @@
           }
         },
         "responses": {
+          "401": {
+            "$ref": "#/components/responses/AuthenticationRequired"
+          },
+          "403": {
+            "$ref": "#/components/responses/PermissionDenied"
+          },
           "200": {
             "description": "Kullanıcı başarıyla güncellendi",
             "content": {
@@ -220,12 +294,21 @@
           "404": {
             "description": "Kullanıcı bulunamadı"
           }
-        }
+        },
+        "x-required-role": "ADMIN"
       },
       "patch": {
-        "tags": ["Users"],
+        "security": [
+          {
+            "sessionAuth": [],
+            "csrfToken": []
+          }
+        ],
+        "tags": [
+          "Users"
+        ],
         "summary": "Kullanıcı Bilgilerini Kısmi Güncelle (PATCH)",
-        "description": "Kullanıcının sadece gönderilen hücrelerini (örneğin sadece şehir veya sadece okul) kısmi olarak günceller.",
+        "description": "Kullanıcının sadece gönderilen hücrelerini (örneğin sadece şehir veya sadece okul) kısmi olarak günceller. Yönetim işlemi: aktif staff ADMIN hesabı veya teknik superuser gerektirir.",
         "parameters": [
           {
             "name": "user_id",
@@ -251,6 +334,12 @@
           }
         },
         "responses": {
+          "401": {
+            "$ref": "#/components/responses/AuthenticationRequired"
+          },
+          "403": {
+            "$ref": "#/components/responses/PermissionDenied"
+          },
           "200": {
             "description": "Kullanıcı kısmi olarak güncellendi",
             "content": {
@@ -267,12 +356,21 @@
           "404": {
             "description": "Kullanıcı bulunamadı"
           }
-        }
+        },
+        "x-required-role": "ADMIN"
       },
       "delete": {
-        "tags": ["Users"],
+        "security": [
+          {
+            "sessionAuth": [],
+            "csrfToken": []
+          }
+        ],
+        "tags": [
+          "Users"
+        ],
         "summary": "Kullanıcıyı Sil (DELETE)",
-        "description": "Belirtilen ID numaralı kullanıcıyı veritabanından kalıcı olarak siler.",
+        "description": "Belirtilen ID numaralı kullanıcıyı veritabanından kalıcı olarak siler. Yönetim işlemi: aktif staff ADMIN hesabı veya teknik superuser gerektirir.",
         "parameters": [
           {
             "name": "user_id",
@@ -285,6 +383,12 @@
           }
         ],
         "responses": {
+          "401": {
+            "$ref": "#/components/responses/AuthenticationRequired"
+          },
+          "403": {
+            "$ref": "#/components/responses/PermissionDenied"
+          },
           "200": {
             "description": "Kullanıcı başarıyla silindi",
             "content": {
@@ -298,100 +402,269 @@
           "404": {
             "description": "Kullanıcı bulunamadı"
           }
-        }
+        },
+        "x-required-role": "ADMIN"
       }
     },
     "/api/jobs/": {
       "post": {
-        "tags": ["Jobs"],
+        "security": [
+          {
+            "sessionAuth": [],
+            "csrfToken": []
+          }
+        ],
+        "tags": [
+          "Jobs"
+        ],
         "summary": "İş ilanı oluştur",
-        "requestBody": { "$ref": "#/components/requestBodies/JobPostingWrite" },
+        "requestBody": {
+          "$ref": "#/components/requestBodies/JobPostingWrite"
+        },
         "responses": {
-          "201": { "$ref": "#/components/responses/JobPostingSaved" },
-          "400": { "$ref": "#/components/responses/JobPostingValidationError" }
-        }
+          "401": {
+            "$ref": "#/components/responses/AuthenticationRequired"
+          },
+          "403": {
+            "$ref": "#/components/responses/PermissionDenied"
+          },
+          "201": {
+            "$ref": "#/components/responses/JobPostingSaved"
+          },
+          "400": {
+            "$ref": "#/components/responses/JobPostingValidationError"
+          }
+        },
+        "x-required-role": "ADMIN",
+        "description": " Yönetim işlemi: aktif staff ADMIN hesabı veya teknik superuser gerektirir."
       }
     },
     "/api/jobs/{job_id}/": {
-      "parameters": [{ "$ref": "#/components/parameters/JobPostingId" }],
-      "put": {
-        "tags": ["Jobs"],
-        "summary": "İş ilanını tam güncelle",
-        "description": "Gönderilmeyen şehir ve iş tanımı alanları boşaltılır.",
-        "requestBody": { "$ref": "#/components/requestBodies/JobPostingWrite" },
-        "responses": {
-          "200": { "$ref": "#/components/responses/JobPostingSaved" },
-          "400": { "$ref": "#/components/responses/JobPostingValidationError" },
-          "404": { "description": "İlan bulunamadı" }
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/JobPostingId"
         }
+      ],
+      "put": {
+        "security": [
+          {
+            "sessionAuth": [],
+            "csrfToken": []
+          }
+        ],
+        "tags": [
+          "Jobs"
+        ],
+        "summary": "İş ilanını tam güncelle",
+        "description": "Gönderilmeyen şehir ve iş tanımı alanları boşaltılır. Yönetim işlemi: aktif staff ADMIN hesabı veya teknik superuser gerektirir.",
+        "requestBody": {
+          "$ref": "#/components/requestBodies/JobPostingWrite"
+        },
+        "responses": {
+          "401": {
+            "$ref": "#/components/responses/AuthenticationRequired"
+          },
+          "403": {
+            "$ref": "#/components/responses/PermissionDenied"
+          },
+          "200": {
+            "$ref": "#/components/responses/JobPostingSaved"
+          },
+          "400": {
+            "$ref": "#/components/responses/JobPostingValidationError"
+          },
+          "404": {
+            "description": "İlan bulunamadı"
+          }
+        },
+        "x-required-role": "ADMIN"
       },
       "patch": {
-        "tags": ["Jobs"],
+        "security": [
+          {
+            "sessionAuth": [],
+            "csrfToken": []
+          }
+        ],
+        "tags": [
+          "Jobs"
+        ],
         "summary": "İş ilanını kısmi güncelle",
-        "description": "Gönderilmeyen alanlar korunur. Şehir ve iş tanımı boş metin veya null gönderilerek temizlenebilir.",
-        "requestBody": { "$ref": "#/components/requestBodies/JobPostingPatch" },
+        "description": "Gönderilmeyen alanlar korunur. Şehir ve iş tanımı boş metin veya null gönderilerek temizlenebilir. Yönetim işlemi: aktif staff ADMIN hesabı veya teknik superuser gerektirir.",
+        "requestBody": {
+          "$ref": "#/components/requestBodies/JobPostingPatch"
+        },
         "responses": {
-          "200": { "$ref": "#/components/responses/JobPostingSaved" },
-          "400": { "$ref": "#/components/responses/JobPostingValidationError" },
-          "404": { "description": "İlan bulunamadı" }
-        }
+          "401": {
+            "$ref": "#/components/responses/AuthenticationRequired"
+          },
+          "403": {
+            "$ref": "#/components/responses/PermissionDenied"
+          },
+          "200": {
+            "$ref": "#/components/responses/JobPostingSaved"
+          },
+          "400": {
+            "$ref": "#/components/responses/JobPostingValidationError"
+          },
+          "404": {
+            "description": "İlan bulunamadı"
+          }
+        },
+        "x-required-role": "ADMIN"
       }
     },
     "/api/users/{user_id}/jobs/": {
-      "parameters": [{ "$ref": "#/components/parameters/JobPosterId" }],
-      "post": {
-        "tags": ["Jobs"],
-        "summary": "Kullanıcı adına iş ilanı oluştur",
-        "requestBody": { "$ref": "#/components/requestBodies/JobPostingWrite" },
-        "responses": {
-          "201": { "$ref": "#/components/responses/JobPostingSaved" },
-          "400": { "$ref": "#/components/responses/JobPostingValidationError" },
-          "404": { "description": "Kullanıcı bulunamadı" }
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/JobPosterId"
         }
+      ],
+      "post": {
+        "security": [
+          {
+            "sessionAuth": [],
+            "csrfToken": []
+          }
+        ],
+        "tags": [
+          "Jobs"
+        ],
+        "summary": "Kullanıcı adına iş ilanı oluştur",
+        "requestBody": {
+          "$ref": "#/components/requestBodies/JobPostingWrite"
+        },
+        "responses": {
+          "401": {
+            "$ref": "#/components/responses/AuthenticationRequired"
+          },
+          "403": {
+            "$ref": "#/components/responses/PermissionDenied"
+          },
+          "201": {
+            "$ref": "#/components/responses/JobPostingSaved"
+          },
+          "400": {
+            "$ref": "#/components/responses/JobPostingValidationError"
+          },
+          "404": {
+            "description": "Kullanıcı bulunamadı"
+          }
+        },
+        "x-required-role": "ADMIN",
+        "description": " Yönetim işlemi: aktif staff ADMIN hesabı veya teknik superuser gerektirir."
       }
     },
     "/api/users/{user_id}/jobs/{job_id}/": {
       "parameters": [
-        { "$ref": "#/components/parameters/JobPosterId" },
-        { "$ref": "#/components/parameters/JobPostingId" }
+        {
+          "$ref": "#/components/parameters/JobPosterId"
+        },
+        {
+          "$ref": "#/components/parameters/JobPostingId"
+        }
       ],
       "put": {
-        "tags": ["Jobs"],
+        "security": [
+          {
+            "sessionAuth": [],
+            "csrfToken": []
+          }
+        ],
+        "tags": [
+          "Jobs"
+        ],
         "summary": "Kullanıcının iş ilanını tam güncelle",
-        "description": "Gönderilmeyen şehir ve iş tanımı alanları boşaltılır.",
-        "requestBody": { "$ref": "#/components/requestBodies/JobPostingWrite" },
+        "description": "Gönderilmeyen şehir ve iş tanımı alanları boşaltılır. Yönetim işlemi: aktif staff ADMIN hesabı veya teknik superuser gerektirir.",
+        "requestBody": {
+          "$ref": "#/components/requestBodies/JobPostingWrite"
+        },
         "responses": {
-          "200": { "$ref": "#/components/responses/JobPostingSaved" },
-          "400": { "$ref": "#/components/responses/JobPostingValidationError" },
-          "404": { "description": "Kullanıcı veya kullanıcıya ait ilan bulunamadı" }
-        }
+          "401": {
+            "$ref": "#/components/responses/AuthenticationRequired"
+          },
+          "403": {
+            "$ref": "#/components/responses/PermissionDenied"
+          },
+          "200": {
+            "$ref": "#/components/responses/JobPostingSaved"
+          },
+          "400": {
+            "$ref": "#/components/responses/JobPostingValidationError"
+          },
+          "404": {
+            "description": "Kullanıcı veya kullanıcıya ait ilan bulunamadı"
+          }
+        },
+        "x-required-role": "ADMIN"
       },
       "patch": {
-        "tags": ["Jobs"],
+        "security": [
+          {
+            "sessionAuth": [],
+            "csrfToken": []
+          }
+        ],
+        "tags": [
+          "Jobs"
+        ],
         "summary": "Kullanıcının iş ilanını kısmi güncelle",
-        "description": "Gönderilmeyen alanlar korunur. Şehir ve iş tanımı boş metin veya null gönderilerek temizlenebilir.",
-        "requestBody": { "$ref": "#/components/requestBodies/JobPostingPatch" },
+        "description": "Gönderilmeyen alanlar korunur. Şehir ve iş tanımı boş metin veya null gönderilerek temizlenebilir. Yönetim işlemi: aktif staff ADMIN hesabı veya teknik superuser gerektirir.",
+        "requestBody": {
+          "$ref": "#/components/requestBodies/JobPostingPatch"
+        },
         "responses": {
-          "200": { "$ref": "#/components/responses/JobPostingSaved" },
-          "400": { "$ref": "#/components/responses/JobPostingValidationError" },
-          "404": { "description": "Kullanıcı veya kullanıcıya ait ilan bulunamadı" }
-        }
+          "401": {
+            "$ref": "#/components/responses/AuthenticationRequired"
+          },
+          "403": {
+            "$ref": "#/components/responses/PermissionDenied"
+          },
+          "200": {
+            "$ref": "#/components/responses/JobPostingSaved"
+          },
+          "400": {
+            "$ref": "#/components/responses/JobPostingValidationError"
+          },
+          "404": {
+            "description": "Kullanıcı veya kullanıcıya ait ilan bulunamadı"
+          }
+        },
+        "x-required-role": "ADMIN"
       }
     }
   },
   "components": {
+    "securitySchemes": {
+      "sessionAuth": {
+        "type": "apiKey",
+        "in": "cookie",
+        "name": "sessionid",
+        "description": "/login/ üzerinden oturum açılır. Tarayıcı aynı origin isteklerinde oturum çerezini otomatik gönderir; JWT/Bearer kullanılmaz."
+      },
+      "csrfToken": {
+        "type": "apiKey",
+        "in": "header",
+        "name": "X-CSRFToken",
+        "description": "POST, PUT, PATCH ve DELETE için gereklidir. Swagger UI aynı origin isteklerinde csrftoken çerezinden otomatik ekler."
+      }
+    },
     "parameters": {
       "JobPostingId": {
         "name": "job_id",
         "in": "path",
         "required": true,
-        "schema": { "type": "integer" }
+        "schema": {
+          "type": "integer"
+        }
       },
       "JobPosterId": {
         "name": "user_id",
         "in": "path",
         "required": true,
-        "schema": { "type": "integer" }
+        "schema": {
+          "type": "integer"
+        }
       }
     },
     "requestBodies": {
@@ -401,13 +674,26 @@
           "application/json": {
             "schema": {
               "allOf": [
-                { "$ref": "#/components/schemas/JobPostingFields" },
+                {
+                  "$ref": "#/components/schemas/JobPostingFields"
+                },
                 {
                   "type": "object",
-                  "required": ["title", "contact_email"],
+                  "required": [
+                    "title",
+                    "contact_email"
+                  ],
                   "anyOf": [
-                    { "required": ["company_name"] },
-                    { "required": ["company"] }
+                    {
+                      "required": [
+                        "company_name"
+                      ]
+                    },
+                    {
+                      "required": [
+                        "company"
+                      ]
+                    }
                   ]
                 }
               ]
@@ -419,12 +705,42 @@
         "required": true,
         "content": {
           "application/json": {
-            "schema": { "$ref": "#/components/schemas/JobPostingFields" }
+            "schema": {
+              "$ref": "#/components/schemas/JobPostingFields"
+            }
           }
         }
       }
     },
     "responses": {
+      "AuthenticationRequired": {
+        "description": "Aktif oturum gerekli; API giriş sayfasına yönlendirilmez.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/ErrorResponse"
+            },
+            "example": {
+              "status": "error",
+              "message": "Bu işlem için giriş yapmalısınız."
+            }
+          }
+        }
+      },
+      "CsrfRejected": {
+        "description": "Oturum var ancak CSRF doğrulaması başarısız.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/ErrorResponse"
+            },
+            "example": {
+              "status": "error",
+              "message": "Güvenlik doğrulaması başarısız. Sayfayı yenileyip tekrar deneyin."
+            }
+          }
+        }
+      },
       "JobPostingSaved": {
         "description": "İlan kaydedildi",
         "content": {
@@ -432,12 +748,26 @@
             "schema": {
               "type": "object",
               "properties": {
-                "status": { "type": "string", "example": "success" },
-                "message": { "type": "string" },
+                "status": {
+                  "type": "string",
+                  "example": "success"
+                },
+                "message": {
+                  "type": "string"
+                },
                 "job_posting": {
                   "allOf": [
-                    { "$ref": "#/components/schemas/JobPostingFields" },
-                    { "type": "object", "properties": { "id": { "type": "integer" } } }
+                    {
+                      "$ref": "#/components/schemas/JobPostingFields"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "integer"
+                        }
+                      }
+                    }
                   ]
                 }
               }
@@ -449,7 +779,33 @@
         "description": "İlan alanları eksik veya geçersiz",
         "content": {
           "application/json": {
-            "schema": { "$ref": "#/components/schemas/ErrorResponse" }
+            "schema": {
+              "$ref": "#/components/schemas/ErrorResponse"
+            }
+          }
+        }
+      },
+      "PermissionDenied": {
+        "description": "Yönetici rolü eksik veya yazma isteğinde CSRF doğrulaması başarısız.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/ErrorResponse"
+            },
+            "examples": {
+              "role": {
+                "value": {
+                  "status": "error",
+                  "message": "Bu yönetim API’si için yönetici rolü gerekiyor."
+                }
+              },
+              "csrf": {
+                "value": {
+                  "status": "error",
+                  "message": "Güvenlik doğrulaması başarısız. Sayfayı yenileyip tekrar deneyin."
+                }
+              }
+            }
           }
         }
       }
@@ -458,19 +814,84 @@
       "JobPostingFields": {
         "type": "object",
         "properties": {
-          "title": { "type": "string", "minLength": 3, "maxLength": 120, "example": "Yazılım Stajı" },
-          "company_name": { "type": "string", "minLength": 2, "maxLength": 150, "description": "Şirket adı. İsteklerde company adı da kabul edilir.", "example": "Teknoloji A.Ş." },
-          "company": { "type": "string", "minLength": 2, "maxLength": 150, "writeOnly": true, "description": "company_name alanının diğer adı." },
-          "location": { "type": "string", "maxLength": 100, "nullable": true, "description": "İsteğe bağlı şehir veya konum. İsteklerde city adı da kabul edilir." },
-          "city": { "type": "string", "maxLength": 100, "nullable": true, "writeOnly": true, "description": "location alanının diğer adı." },
-          "description": { "type": "string", "nullable": true, "description": "İsteğe bağlı iş tanımı. Doluysa en az 10 karakter olmalıdır." },
-          "contact_email": { "type": "string", "format": "email", "maxLength": 100, "example": "ik@example.com" },
-          "employment_type": { "type": "string", "enum": ["FULL_TIME", "PART_TIME", "INTERNSHIP", "REMOTE", "HYBRID", "CONTRACT"] },
-          "salary_range": { "type": "string", "maxLength": 100, "nullable": true },
-          "application_url": { "type": "string", "format": "uri", "maxLength": 255, "nullable": true },
-          "is_active": { "type": "boolean" },
-          "deadline": { "type": "string", "format": "date", "nullable": true },
-          "poster_id": { "type": "integer", "nullable": true }
+          "title": {
+            "type": "string",
+            "minLength": 3,
+            "maxLength": 120,
+            "example": "Yazılım Stajı"
+          },
+          "company_name": {
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 150,
+            "description": "Şirket adı. İsteklerde company adı da kabul edilir.",
+            "example": "Teknoloji A.Ş."
+          },
+          "company": {
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 150,
+            "writeOnly": true,
+            "description": "company_name alanının diğer adı."
+          },
+          "location": {
+            "type": "string",
+            "maxLength": 100,
+            "nullable": true,
+            "description": "İsteğe bağlı şehir veya konum. İsteklerde city adı da kabul edilir."
+          },
+          "city": {
+            "type": "string",
+            "maxLength": 100,
+            "nullable": true,
+            "writeOnly": true,
+            "description": "location alanının diğer adı."
+          },
+          "description": {
+            "type": "string",
+            "nullable": true,
+            "description": "İsteğe bağlı iş tanımı. Doluysa en az 10 karakter olmalıdır."
+          },
+          "contact_email": {
+            "type": "string",
+            "format": "email",
+            "maxLength": 100,
+            "example": "ik@example.com"
+          },
+          "employment_type": {
+            "type": "string",
+            "enum": [
+              "FULL_TIME",
+              "PART_TIME",
+              "INTERNSHIP",
+              "REMOTE",
+              "HYBRID",
+              "CONTRACT"
+            ]
+          },
+          "salary_range": {
+            "type": "string",
+            "maxLength": 100,
+            "nullable": true
+          },
+          "application_url": {
+            "type": "string",
+            "format": "uri",
+            "maxLength": 255,
+            "nullable": true
+          },
+          "is_active": {
+            "type": "boolean"
+          },
+          "deadline": {
+            "type": "string",
+            "format": "date",
+            "nullable": true
+          },
+          "poster_id": {
+            "type": "integer",
+            "nullable": true
+          }
         }
       },
       "HealthResponse": {
@@ -535,7 +956,12 @@
       },
       "UserCreateInput": {
         "type": "object",
-        "required": ["name", "birth_date", "city", "school"],
+        "required": [
+          "name",
+          "birth_date",
+          "city",
+          "school"
+        ],
         "properties": {
           "name": {
             "type": "string",

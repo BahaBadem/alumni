@@ -1,0 +1,11 @@
+{% extends "registration/base.html" %}
+{% load static %}
+{% block title %}{{ page_title|default:"Hesabım" }}{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="{% static 'portal/account.css' %}">{% endblock %}
+{% block content %}
+    <header class="page-banner account-banner"><div><p class="auth-eyebrow">KİŞİSEL ALANIN</p><h1>{% block account_heading %}{{ page_title|default:"Hesabım" }}{% endblock %}</h1><p>{% block account_intro %}Bilgilerini ve toplulukla paylaştıklarını buradan yönet.{% endblock %}</p></div></header>
+    <nav class="account-tabs" aria-label="Hesap gezinmesi">
+        {% for item in account_navigation %}<a href="{{ item.url }}"{% if item.active %} aria-current="page"{% endif %}>{{ item.label }}</a>{% endfor %}
+    </nav>
+    {% block account_content %}{% endblock %}
+{% endblock %}

@@ -1,0 +1,24 @@
+{% load static tz %}
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="robots" content="noindex">
+    <title>{% block title %}Hesabım{% endblock %} | Alumni Portal</title>
+    <link rel="stylesheet" href="{% static 'portal/interior.css' %}">
+    <link rel="stylesheet" href="{% static 'portal/auth.css' %}">
+    <script src="{% static 'portal/auth.js' %}" defer></script>
+    {% block extra_head %}{% endblock %}
+</head>
+<body class="page-register">
+    {% include "partials/portal_header.html" with active="account" %}
+    <main id="main" class="workspace auth-workspace" tabindex="-1">
+        {% for message in messages %}
+            <div class="alert {% if message.tags == 'error' %}alert-error{% else %}alert-success{% endif %}" role="status">{{ message }}</div>
+        {% endfor %}
+        {% timezone "Europe/Istanbul" %}{% block content %}{% endblock %}{% endtimezone %}
+    </main>
+    {% include "partials/portal_footer.html" %}
+</body>
+</html>

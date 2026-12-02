@@ -11,7 +11,6 @@ import json
 from urllib.parse import parse_qs
 from typing import Optional, Dict, Any
 from django.http import HttpRequest, JsonResponse, HttpResponseNotAllowed
-from django.views.decorators.csrf import csrf_exempt
 
 # Model ve In-Memory Servis Entegrasyonu
 from core.models import UserProfile
@@ -25,6 +24,8 @@ def extract_request_payload(request: HttpRequest) -> Optional[Dict[str, Any]]:
     Geçersiz JSON formatında None döndürür.
     """
     content_type = request.content_type or ""
+    if request.method == "POST" and content_type in ("multipart/form-data", "application/x-www-form-urlencoded"):
+        return request.POST.dict()
     if "application/json" in content_type or (request.body and request.body.strip().startswith(b"{")):
         try:
             return json.loads(request.body.decode("utf-8"))
@@ -389,11 +390,10 @@ class ApiUserController:
             self = cls(**initkwargs)
             return self.dispatch(request, *args, **kwargs)
         view.view_class = cls
-        return csrf_exempt(view)
+        return view
 
 
 # Kolay view fonksiyonu sarmalayıcısı
-@csrf_exempt
 def api_user_controller_view(request: HttpRequest, user_id: Optional[int] = None) -> JsonResponse:
     """Django urls.py için ApiUserController view handler fonksiyonu."""
     controller = ApiUserController(use_in_memory=False)

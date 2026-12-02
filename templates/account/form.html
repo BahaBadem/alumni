@@ -1,0 +1,20 @@
+{% extends "account/base.html" %}
+{% block account_content %}
+    <section class="card user-form-panel">
+        {% if job %}<p class="form-context">{{ job.company_name }} · {{ job.location|default:"Konum belirtilmedi" }}</p>{% endif %}
+        {% include "partials/auth_errors.html" %}
+        <form method="post" class="auth-form user-form">
+            {% csrf_token %}
+            <div class="user-form-grid">
+                {% for field in form %}
+                    <div{% if field.name == 'description' or field.name == 'content' or field.name == 'cover_letter' or field.name == 'resume_url' or field.name == 'old_password' %} class="span-full"{% endif %}>
+                        {% if field.field.widget.input_type == 'checkbox' %}<label class="form-check">{{ field }} {{ field.label }}</label>{{ field.errors }}
+                        {% else %}{% include "partials/auth_field.html" with field=field %}{% endif %}
+                    </div>
+                {% endfor %}
+            </div>
+            {% if form.old_password %}<button type="button" class="password-toggle" data-password-toggle="id_old_password,id_new_password1,id_new_password2" aria-pressed="false" hidden>Şifreleri göster</button>{% endif %}
+            <div class="actions"><button type="submit" class="btn">{{ submit_label }}</button><a class="btn-secondary" href="{{ back_url }}">Geri dön</a></div>
+        </form>
+    </section>
+{% endblock %}

@@ -7,10 +7,11 @@ iş ilanları üzerinde doğrudan (Direct) ve kullanıcıya bağlı (Nested) CRU
 operasyonlarını icra eden JobPostingController sınıfını içerir.
 """
 
+from core.controllers.portal_access import portal_web
+
 from typing import Optional
 from django.shortcuts import render, redirect
 from django.http import Http404, HttpRequest, HttpResponse, HttpResponseNotAllowed
-from django.views.decorators.csrf import csrf_exempt
 from core.models import UserProfile, JobPosting
 from core.services import job_posting_service
 from core.services.job_posting_service import (
@@ -196,4 +197,4 @@ class JobPostingController:
             self = cls(**initkwargs)
             return self.dispatch(request, *args, **kwargs)
         view.view_class = cls
-        return csrf_exempt(view)
+        return portal_web('jobs')(view)

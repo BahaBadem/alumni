@@ -24,10 +24,11 @@ Rotalar:
     POST /users/<user_id>/applications/<id>/delete/
 """
 
+from core.controllers.portal_access import portal_web
+
 from typing import Optional
 from django.shortcuts import render, redirect
 from django.http import Http404, HttpRequest, HttpResponse, HttpResponseNotAllowed
-from django.views.decorators.csrf import csrf_exempt
 from core.models import UserProfile, JobPosting, Application
 from core.services import application_service
 from core.services.application_service import (
@@ -283,7 +284,7 @@ class ApplicationController:
             if application_id is not None:
                 # Silme kontrolü URL üzerinden de gelebilir (/delete/)
                 if request.path.endswith("/delete/"):
-                    return self.delete(request, application_id, job_id=job_id, user_id=user_id)
+                    return HttpResponseNotAllowed(['POST'])
                 return self.detail(request, application_id, job_id=job_id, user_id=user_id)
             return self.list(request, job_id=job_id, user_id=user_id)
         else:
@@ -296,4 +297,4 @@ class ApplicationController:
             self = cls(**initkwargs)
             return self.dispatch(request, *args, **kwargs)
         view.view_class = cls
-        return csrf_exempt(view)
+        return portal_web('applications')(view)

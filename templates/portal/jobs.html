@@ -1,0 +1,9 @@
+{% extends "portal/base.html" %}
+{% block title %}İş ve staj ilanları{% endblock %}
+{% block portal_heading %}Yeni fırsatları keşfet.{% endblock %}
+{% block portal_intro %}Topluluğunun paylaştığı açık iş ve staj ilanları.{% endblock %}
+{% block portal_content %}
+    <form method="get" class="filter-card"><label for="job-query">Pozisyon, şirket veya konum</label><input id="job-query" name="q" value="{{ query }}" maxlength="100"><button class="btn" type="submit">Ara</button></form>
+    <div class="personal-list">{% for job in page_obj %}<article class="card personal-record"><div class="record-heading"><div><h2><a href="{% url 'job_detail' job.pk %}">{{ job.title }}</a></h2><p>{{ job.company_name }}</p></div><span class="personal-status">{{ job.get_employment_type_display }}</span></div><p>{{ job.location|default:"Konum belirtilmedi" }}{% if job.deadline %} · Son başvuru {{ job.deadline|date:"d.m.Y" }}{% endif %}</p><p>{{ job.description|truncatewords:35 }}</p><a class="btn-secondary" href="{% url 'job_detail' job.pk %}">İlanı incele</a></article>{% empty %}<div class="empty-state"><h2>Şu anda açık ilan bulunmuyor.</h2><p>Yeni fırsatlar için tekrar bakabilirsin.</p></div>{% endfor %}</div>
+    {% include "partials/pagination.html" %}
+{% endblock %}

@@ -6,11 +6,12 @@ karşılayan, şablonları (templates/users.html) render eden ve CRUD operasyonl
 yöneten Web Controller sınıfını (UserController) içerir.
 """
 
+from core.controllers.portal_access import portal_web
+
 from datetime import datetime
 from typing import Optional, Any
 from django.shortcuts import render, redirect
 from django.http import HttpRequest, HttpResponse, HttpResponseNotAllowed
-from django.views.decorators.csrf import csrf_exempt
 from django.utils.decorators import method_decorator
 
 # Hem Django ORM hem de In-Memory desteği
@@ -230,7 +231,7 @@ class UserController:
             self = cls(**initkwargs)
             return self.dispatch(request, *args, **kwargs)
         view.view_class = cls
-        return csrf_exempt(view)
+        return portal_web('users')(view)
 
     # --------------------------------------------------------------------------
     # YARDIMCI / INTERNAL METOTLAR
@@ -252,7 +253,6 @@ class UserController:
 
 
 # Kolay view fonksiyonu sarmalayıcısı
-@csrf_exempt
 def user_controller_view(request: HttpRequest, user_id: Optional[int] = None) -> HttpResponse:
     """Django urls.py için UserController view handler fonksiyonu."""
     controller = UserController(use_in_memory=False)

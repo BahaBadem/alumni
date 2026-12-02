@@ -10,10 +10,11 @@ Veritabanı (Django ORM) veya bellek içi (In-Memory) deposunu destekler.
 Varsayılan olarak veritabanı (Database Connection) modunda çalışır.
 """
 
+from core.controllers.portal_access import portal_web
+
 from typing import Optional
 from django.shortcuts import render
 from django.http import HttpRequest, HttpResponse, HttpResponseNotAllowed
-from django.views.decorators.csrf import csrf_exempt
 
 # Veritabanı ve In-Memory Servis Katmanları
 from core.services import announcement_service as db_service
@@ -210,4 +211,4 @@ class AnnouncementController:
             self = cls(use_in_memory=use_in_memory, **initkwargs)
             return self.dispatch(request, *args, **kwargs)
         view.view_class = cls
-        return csrf_exempt(view)
+        return portal_web('announcements')(view)

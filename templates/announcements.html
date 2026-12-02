@@ -51,6 +51,7 @@
                 </div>
 
                 <form method="POST" action="/announcements/create/">
+                    {% csrf_token %}
                     <div class="form-group">
                         <label for="title">Duyuru Başlığı *</label>
                         <input type="text" id="title" name="title" class="form-control" 
@@ -154,6 +155,7 @@
                                 <!-- SİLME FORMU (POST ile güvenli silme) -->
                                 <form method="POST" action="/announcements/{{ item.id }}/delete/" 
                                       onsubmit="return confirm('Bu duyuruyu silmek istediğinizden emin misiniz?');" style="margin: 0;">
+                                    {% csrf_token %}
                                     <input type="hidden" name="_method" value="DELETE">
                                     <button type="submit" class="btn btn-danger">
                                         🗑️ Sil

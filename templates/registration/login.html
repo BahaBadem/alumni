@@ -1,0 +1,21 @@
+{% extends "registration/base.html" %}
+{% block title %}Giriş yap{% endblock %}
+{% block content %}
+    <section class="auth-panel auth-compact" aria-labelledby="login-title">
+        <div class="auth-panel-heading">
+            <p class="auth-eyebrow">ALUMNI PORTAL</p>
+            <h1 id="login-title">Yeniden merhaba.</h1>
+            <p>E-posta adresin veya kullanıcı adın ve şifrenle giriş yap.</p>
+        </div>
+        {% include "partials/auth_errors.html" %}
+        <form method="post" action="{% url 'login' %}" class="auth-form">
+            {% csrf_token %}
+            {% if next %}<input type="hidden" name="next" value="{{ next }}">{% endif %}
+            {% include "partials/auth_field.html" with field=form.username %}
+            {% include "partials/auth_field.html" with field=form.password %}
+            <button type="button" class="password-toggle" data-password-toggle="id_password" aria-controls="id_password" aria-pressed="false" hidden>Şifreyi göster</button>
+            <button class="btn auth-submit" type="submit" data-submit-button>Giriş yap</button>
+        </form>
+        <p class="auth-bottom-note">Henüz hesabın yok mu? <a href="{% url 'register' %}">Kayıt ol</a></p>
+    </section>
+{% endblock %}

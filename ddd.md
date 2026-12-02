@@ -1,9 +1,9 @@
 # 📐 Domain-Driven Database Design (DDD) & Veritabanı Yol Haritası Reçetesi
 
 - **Proje** Alumni Portal (Alumni Management System)
-- **Son güncelleme** 11 Kasım 2026
-- **Doküman sürümü** v1.3.0 (İş ilanı alan kuralları ve HTTP hata yönetimi)
-- **Durum** Kabul edildi / inşa aşamasında
+- **Son güncelleme** 2 Aralık 2026
+- **Doküman sürümü** v1.10.0 (Aktif hesapların temel portal erişimi)
+- **Durum** Kayıt, oturum, yönetim paneli, kişisel sayfalar ve rol/sahiplik kontrolleri mevcut
 
 ---
 
@@ -14,21 +14,27 @@
    - [2.1. SQLite Veritabanı ve `core_userprofile` Verileri](#21-sqlite-veritabanı-ve-core_userprofile-verileri)
    - [2.2. In-Memory Modeller (`User` ve `Announcement`)](#22-in-memory-modeller-user-ve-announcement)
    - [2.3. Çift Dilli (TR / EN) Parametre Eşleme Mimarisi](#23-çift-dilli-tr--en-parametre-eşleme-mimarisi)
+   - [2.4. Mevcut Kullanıcı ve Yetkilendirme Durumu](#24-mevcut-kullanıcı-ve-yetkilendirme-durumu)
 3. [Domain-Driven Design (DDD) Mimarisi ve Bounded Context'ler](#3-domain-driven-design-ddd-mimarisi-ve-bounded-contextler)
    - [3.1. Bounded Context Haritası](#31-bounded-context-haritası)
    - [3.2. Varlıklar (Entities) ve Değer Nesneleri (Value Objects)](#32-varlıklar-entities-ve-değer-nesneleri-value-objects)
    - [3.3. Bounded Context Sorumlulukları](#33-bounded-context-sorumlulukları)
+   - [3.4. Kullanıcı Türleri ve Roller](#34-kullanıcı-türleri-ve-roller)
+   - [3.5. Rol ve Yetki Matrisi](#35-rol-ve-yetki-matrisi)
+   - [3.6. Kayıt Sahipliği ve Yetkilendirme Kuralları](#36-kayıt-sahipliği-ve-yetkilendirme-kuralları)
 4. [Hedef Veritabanı Şeması (To-Be Database Schema)](#4-hedef-veritabanı-şeması-to-be-database-schema)
-   - [4.1. Varlık İlişki Diyagramı (ERD)](#41-varlık-ilişki-diyagramı-erd)
+   - [4.1. Varlık İlişki Diyagramı (ERD)](#41-varlık-i̇lişki-diyagramı-erd)
    - [4.2. Tablo Detayları ve Veri Sözlüğü](#42-tablo-detayları-ve-veri-sözlüğü)
      - [A. `core_userprofile` (Mevcut - Genişletilebilir)](#a-core_userprofile-mevcut---genişletilebilir)
      - [B. `core_announcement` (Duyuru Tablosu)](#b-core_announcement-duyuru-tablosu)
      - [C. `core_alumnidetail` (Mezuniyet & Kariyer Uzantısı - Faz 2)](#c-core_alumnidetail-mezuniyet--kariyer-uzantısı---faz-2)
-     - [D. `core_jobposting` (İş & Staj İlanları Tablosu - Faz 3 / Kariyer Portalı)](#d-core_jobposting-iş--staj-i̇lanları-tablosu---faz-3--kariyer-portalı)
-     - [E. `core_application` (İş & Staj Başvuruları Tablosu - Faz 3 / Kariyer Portalı)](#e-core_application-iş--staj-başvuruları-tablosu---faz-3--kariyer-portalı)
+     - [D. `core_jobposting` (İş & Staj İlanları Tablosu - Faz 3 / Kariyer Portalı)](#d-core_jobposting-i̇ş--staj-i̇lanları-tablosu---faz-3--kariyer-portalı)
+     - [E. `core_application` (İş & Staj Başvuruları Tablosu - Faz 3 / Kariyer Portalı)](#e-core_application-i̇ş--staj-başvuruları-tablosu---faz-3--kariyer-portalı)
+   - [4.3. Kimlik ve Rol Şeması (Planlanan)](#43-kimlik-ve-rol-şeması)
 5. [Veri Bütünlüğü, İndeksleme ve Kısıtlar (Constraints)](#5-veri-bütünlüğü-i̇ndeksleme-ve-kısıtlar-constraints)
    - [5.1. İndeksleme Stratejisi](#51-i̇ndeksleme-stratejisi)
    - [5.2. Veri Doğrulama (Validation Rules)](#52-veri-doğrulama-validation-rules)
+   - [5.3. Başvuru Durum Geçişleri ve Yetkili Aktörler (Planlanan)](#53-başvuru-durum-geçişleri-ve-yetkili-aktörler)
 6. [Veri Göçü (Data Migration) ve Veri Koruma Stratejisi](#6-veri-göçü-data-migration-ve-veri-koruma-stratejisi)
 7. [Adım Adım Veritabanı İnşa Reçetesi (Execution Roadmap)](#7-adım-adım-veritabanı-i̇nşa-reçetesi-execution-roadmap)
    - [Adım 1: Reçete ve Sözleşme Kabulü (ddd.md)](#adım-1-reçete-ve-sözleşme-kabulü-dddmd)
@@ -39,10 +45,15 @@
    - [Adım 6: Swagger / OpenAPI 3.0 Dokümantasyon Güncellemesi](#adım-6-swagger--openapi-30-dokümantasyon-güncellemesi)
    - [Adım 7: Kapsamlı Test Doğrulaması](#adım-7-kapsamlı-test-doğrulaması)
    - [Adım 8: Kariyer & İş İlanları Tablosunun İnşası (JobPosting)](#adım-8-kariyer--i̇ş-i̇lanları-tablosunun-i̇nşası-jobposting)
-   - [Adım 9: Başvuru Yönetimi Tablosu & Doğrudan/İç İçe Rotaların İnşası (Application)](#adım-9-başvuru-yönetimi-tablosu--doğrudaniç-i̇çe-rotaların-i̇nşası-application)
+   - [Adım 9: Başvuru Yönetimi Tablosu & Doğrudan/İç İçe Rotaların İnşası (Application)](#adım-9-başvuru-yönetimi-tablosu--doğrudani̇ç-i̇çe-rotaların-i̇nşası-application)
+   - [Adım 10: Kimlik Doğrulama ve Rol Bazlı Yetkilendirme](#adım-10-kimlik-doğrulama-ve-rol-bazlı-yetkilendirme)
 8. [Database Factory & Seeder Mimarisi](#8-database-factory--seeder-mimarisi)
 9. [Doğrulama ve Kalite Kriterleri (Acceptance Checklist)](#9-doğrulama-ve-kalite-kriterleri-acceptance-checklist)
-10. [HTTP Hata Yanıtları ve İstek Kayıtları](#10-http-hata-yanıtları-ve-istek-kayıtları)
+10. [HTTP Hata Yanıtları ve İstek Kayıtları](#10-http-hata-yanıtları-ve-i̇stek-kayıtları)
+11. [Kayıt ve Üyelik Akışı](#11-kayıt-ve-üyelik-akışı)
+12. [Auth Middleware ve Erişim Sözleşmesi](#12-auth-middleware-ve-erişim-sözleşmesi)
+13. [Yönetim Paneli ve ADMIN Rolü](#13-yönetim-paneli-ve-admin-rolü)
+14. [Dinamik Navigasyon](#14-dinamik-navigasyon)
 
 ---
 
@@ -55,17 +66,18 @@ Bu doküman (`ddd.md`), **Alumni Portal (Mezun Yönetim Portalı)** projesinin *
 2. **In-Memory'den Kalıcı Veritabanına Geçiş:** Daha önce saf Python (`announcement.py`) ile bellekte çalışan duyuru sisteminin Django ORM üzerinden ilişkisel veritabanına taşınması.
 3. **Mimarinin Korunması:** Projede kurulan `Model -> Service -> Controller -> View/Serializer` katmanlı yapısının bozulmaması.
 4. **Çift Yönlü Uyumluluk:** Testlerde kullanılan `In-Memory` yapılar ile üretimdeki `Database` yapıları arasında pürüzsüz geçiş sağlanması.
-5. **Genişletilebilirlik:** İlerleyen fazlarda gelecek olan Kimlik Doğrulama (Auth), Mezun Rehberi, Kariyer/İş İlanları ve Mentorluk modüllerinin veritabanı altyapısına hazır zemin oluşturulması.
+5. **Genişletilebilirlik:** Mevcut kariyer/iş ilanı ve başvuru modüllerinin; Kimlik Doğrulama (Auth), Mezun Rehberi ve Mentorluk modülleriyle bütünleştirilmesi.
+6. **Rol ve Kayıt Sahipliği:** Öğrenci, mezun, akademisyen ve yöneticinin işlemlerini tanımlamak; ziyaretçi erişimini sınırlamak ve her işlemi rolün yanında ilgili kaydın sahipliğine göre doğrulamak.
 
 ---
 
 ## 2. Mevcut Durum Analizi (As-Is State)
 
-Proje kaynak kodları, testleri ve SQLite veritabanı incelenerek mevcut durum şeması çıkarılmıştır.
+Mevcut şema önceki SQLite incelemesine dayanır. 2 Aralık 2026 güncellemesinde `core/models.py`, controller ve servis katmanları, `core/settings.py`, `core/admin.py` ve `README.md` yol haritası esas alınmıştır. Aşağıda **mevcut** olarak belirtilen davranışlarla **planlanan** rol kuralları ayrı tutulur.
 
 ### 2.1. SQLite Veritabanı ve `core_userprofile` Verileri
 
-Yerel veritabanı (`db.sqlite3`) `core_userprofile`, `core_announcement`, `core_jobposting` ve `core_application` tablolarını içerir. Kullanıcı profili tablosunun şeması aşağıdaki gibidir.
+Yerel veritabanı (`db.sqlite3`) `core_userprofile`, `core_announcement`, `core_jobposting` ve `core_application` tablolarını içerir. Kullanıcı profilinin ilk şeması aşağıdadır; `0006_registration_accounts` ile eklenen hesap ve üyelik alanları Bölüm 4.3'te açıklanır.
 
 ```sql
 CREATE TABLE "core_userprofile" (
@@ -78,13 +90,7 @@ CREATE TABLE "core_userprofile" (
 );
 ```
 
-#### İlk SQLite incelemesinden kayıt örnekleri
-
-- `id=4`: "Baha Badem", `1901-04-12` / `2001-04-12`, Ankara, Hacettepe
-- `id=5`: "Ahmet Yılmaz", `1998-05-15`, İstanbul, Yıldız Teknik Üniversitesi
-- `id=6`: "Baha Badem", `2005-05-28`, Konya, İstanbul Üniversitesi
-- `id=9, 10`: "Ahmet Baha Badem", `2001-04-12`, İstanbul, İstanbul Teknik Üniversitesi
-- `id=12..31`: Otomasyon ve entegrasyon testlerinde kullanılan profil kayıtları.
+Eski profil kayıtlarına rol veya hesap bağlantısı otomatik atanmaz. Yeni kayıtlardaki `requested_role` yalnızca üyelik talebidir; yetki, onay sonrası Django grubundan gelir. İsim, doğum tarihi, okul ve mevcut kayıt ID'si rol atamak için kanıt değildir.
 
 > [!IMPORTANT]
 > Veritabanı dönüşümü ve yeni migration süreçlerinde `core_userprofile` tablosu asla silinmemeli (`DROP TABLE`), var olan kayıtlar korunmalıdır.
@@ -135,6 +141,17 @@ Sistemde hem Türkçe hem İngilizce JSON alanları ve form parametreleri destek
 | `resume_url` | `cv_linki`, `ozgecmis_linki` | `resume_url` | URL / String (255) | `core_application` |
 | `status` | `durum`, `basvuru_durumu` | `status` | String (30) | `core_application` |
 
+### 2.4. Mevcut Kullanıcı ve Yetkilendirme Durumu
+
+| Bileşen | Kaynak kodundaki mevcut durum | Rol tasarımına etkisi |
+| :--- | :--- | :--- |
+| `UserProfile` | Nullable `auth_user` ilişkisi, `requested_role` ve `membership_status` alanları mevcut. | Yeni kayıt hesabıyla eşleşir; eski profil CRUD işlemi tek başına giriş hesabı veya rol oluşturmaz. |
+| Django Auth / Admin | Kayıt, e-posta ile giriş, POST ile çıkış ve oturum gerektiren hesap ekranı mevcut. | Yetkili yönetici üyelik taleplerini Admin'den onaylar/reddeder; onay seçilen grubu ekler. |
+| Portal Web / REST API | Üye okuma ekranları, kişisel `/account/` sayfaları ve yönetici CRUD/API alanı ayrılmıştır. | Kişisel işlemlerde grup ve sahiplik; genel CRUD/API işlemlerinde yönetici denetimi uygulanır. |
+| İlan / başvuru ilişkileri | Sahiplik oturumdaki `auth_user`–profil ilişkisinden atanır. | Aday kendi başvurusu, mezun kendi ilanı ve gelen başvurularıyla sınırlıdır. |
+| Duyuru yazarı | `author` görünen etiket; nullable `author_user` gerçek sahip FK’sidir. | Akademisyen yalnızca kendisine bağlı duyuruları yönetir. |
+| Proje yol haritası | Kişisel işlemlerde RBAC ve sahiplik mevcut. | Yönetim akışlarını aynı durum geçişleriyle sınırlama ve rol bazlı demo seeder ayrı geliştirmelerdir. |
+
 ---
 
 ## 3. Domain-Driven Design (DDD) Mimarisi ve Bounded Context'ler
@@ -146,7 +163,8 @@ flowchart TB
     subgraph Context1 ["1. Kullanıcı & Profil Context'i (User & Profile Context)"]
         UserProfile["UserProfile (Entity - Mevcut DB)"]
         UserDomain["User (Pure Domain Model)"]
-        Role["Role (Value Object: Öğrenci, Mezun, Yönetici)"]
+        AuthUser["Giriş hesabı (mevcut profil ilişkisi)"]
+        Role["Django Group (onaylanan üyelik)"]
     end
 
     subgraph Context2 ["2. Duyuru & İletişim Context'i (Announcement Context)"]
@@ -166,6 +184,8 @@ flowchart TB
         Mentorship["MentorshipApplication (Entity)"]
     end
 
+    AuthUser -.->|Üyelik N:M| Role
+    AuthUser -.->|Profil 1:1| UserProfile
     UserProfile -.->|Genişletir 1:1| AlumniDetail
     UserProfile -.->|Yayınlar 1:N| Announcement
     UserProfile -.->|İlan Verir 1:N| JobPosting
@@ -178,11 +198,11 @@ flowchart TB
 ### 3.1. Bounded Context Haritası
 
 1. **User & Identity Context:**
-   - Üniversite topluluğundaki bireylerin (öğrenci, mezun, akademisyen/yönetici) temel kimlik, demografik ve eğitim bilgilerini yönetir.
+   - Öğrenci, mezun ve akademisyenlerin profil bilgilerini; giriş hesabı, yönetici yetkisi ve rol üyeliklerinden ayrı yönetir. Akademisyen ve yönetici farklı rollerdir.
 2. **Communication & Announcement Context:**
    - Kurumun, mezunlar ofisinin veya yöneticilerin yaptığı duyuru, bülten ve bilgilendirmelerin yayını, kategorilendirilmesi ve arşivini yönetir.
 3. **Alumni Directory & Career Context (Mezun Rehberi & Kariyer Context'i):**
-   - Mezunların profesyonel iş hayatı, sektör, şirket, pozisyon ve staj/iş fırsatlarının (`JobPosting`) ve bu ilanlara yapılan başvuruların (`Application`) yönetildiği context. Mezunlar ve yetkililer staj/iş ilanları paylaşabilir; aday mezunlar ilanlara başvurabilir (`ApplicationStatus` yaşam döngüsü).
+   - Mezunların profesyonel iş hayatı, sektör, şirket, pozisyon ve staj/iş fırsatlarının (`JobPosting`) ve bu ilanlara yapılan başvuruların (`Application`) yönetildiği context. Hedef yetki modelinde mezunlar ve yöneticiler ilan paylaşabilir; öğrenciler ve mezunlar kendi adlarına başvurabilir (`ApplicationStatus` yaşam döngüsü).
 4. **Events & Mentorship Context (Gelecek):**
    - Mezun buluşmaları, seminerler ve öğrenci-mezun mentorluk eşleşmeleri.
 
@@ -190,10 +210,11 @@ flowchart TB
 
 - **Entities (Kimliği Olan Varlıklar):**
   - `UserProfile` (ID tabanlı benzersiz kullanıcı kimliği)
+  - Django `User` ve `Group` (Giriş hesabı ve onaylanan rol üyelikleri. Saf Python `User` modeliyle karıştırılmamalıdır.)
   - `Announcement` (ID tabanlı benzersiz duyuru kimliği)
   - `JobPosting` (ID tabanlı iş ve staj ilanı varlığı; kariyer fırsatları ve başvuru takibi)
-  - `Application` (ID tabanlı iş/staj başvurusu varlığı; ilan ile başvuran mezun arasındaki ilişkiyi ve başvuru sürecini yönetir)
-  - `AlumniDetail` (Kullanıcı profilini zenginleştiren 1:1 kariyer ve mezuniyet uzantısı)
+  - `Application` (ID tabanlı iş/staj başvurusu varlığı; ilan ile başvuran öğrenci/mezun arasındaki ilişkiyi ve başvuru sürecini yönetir)
+  - `AlumniDetail` (Planlanan 1:1 kariyer ve mezuniyet uzantısı; varlığı tek başına yetki vermez.)
 - **Value Objects (Durumu ve Değeriyle Tanımlananlar):**
   - `ApplicationStatus` (`PENDING`: Beklemede, `IN_REVIEW`: İncelemede, `ACCEPTED`: Kabul Edildi, `REJECTED`: Reddedildi, `WITHDRAWN`: Geri Çekildi)
   - `EmploymentType` (`FULL_TIME`: Tam Zamanlı, `PART_TIME`: Yarı Zamanlı, `INTERNSHIP`: Stajyer, `REMOTE`: Uzaktan, `HYBRID`: Hibrit, `CONTRACT`: Sözleşmeli)
@@ -204,11 +225,76 @@ flowchart TB
   - `AnnouncementCategory` (`GENEL`, `KARIYER`, `ETKINLIK`, `DUYURU`)
   - `EducationLevel` (`LISANS`, `YUKSEK_LISANS`, `DOKTORA`, `MEZUN`)
 
+### 3.3. Bounded Context Sorumlulukları
+
+| Context | Sorumluluk | Yetkilendirme sınırı |
+| :--- | :--- | :--- |
+| Kimlik ve profil | Giriş, hesap–profil eşleştirmesi, rol atama ve profil yönetimi | Kullanıcı kendi profilini; yönetici hesap ve rol üyeliklerini yönetir. |
+| Duyuru | Kurumsal duyuruların hazırlanması ve yayını | Akademisyen kendi duyurularını; yönetici tüm duyuruları yönetir. |
+| Kariyer ve başvuru | İlan paylaşma, aday başvurusu ve değerlendirme | Mezun kendi ilanını; aday kendi başvurusunu; ilan sahibi kendi ilanına gelen başvuruları yönetir. Yönetici genel yönetim yapar. |
+| Etkinlik ve mentorluk | Gelecekteki etkinlikler ve mentor–öğrenci eşleşmeleri | Rol beklentileri aşağıda belirtilir; modül uygulanırken ayrı işlem ve sahiplik kuralları tanımlanır. |
+
+### 3.4. Kullanıcı Türleri ve Roller
+
+Bu bölümdeki kişisel sayfa ve üye okuma kuralları **uygulanmış davranıştır**. Yönetici CRUD alanı geniş yönetim yetkilerini korur. Projede tanımlanan üniversite topluluğu ve mevcut modüller esas alınmıştır; ayrı bir işveren/şirket hesabı şu an kapsamda değildir. `company_name`, ilan bilgisidir ve kullanıcı rolü oluşturmaz.
+
+Kayıt formundaki öğrenci/mezun/akademisyen seçimi uygulanmıştır; seçim yetki vermez. Yeni profil `PENDING` durumundadır. `core.approve_membership` iznine sahip yönetici onayladığında ilgili grup üyeliği eklenir. `user_space_service` kişisel işlemlerde rol, sahiplik ve başvuru durumunu doğrular. Yönetim CRUD/API rotaları yalnızca yöneticilere açıktır.
+
+| Kullanıcı türü | Rol kodu / Django grubu | Temel sorumluluk | Gelecek modüllerdeki rolü |
+| :--- | :--- | :--- | :--- |
+| Ziyaretçi | Grup yok; oturum açılmamış | Ana sayfa, hakkında, kayıt/giriş ve public yardımcı sayfaları görüntüler. | Üyelik gerektiren işlemler için giriş yapar. |
+| Öğrenci | `STUDENT` | Kendi profilini düzenler; iş/staj ilanlarına başvurur ve kendi başvurularını takip eder. | Mentorluk talep eder ve etkinliklere katılır. |
+| Mezun | `ALUMNI` | Kendi profilini ve ilanlarını yönetir; kendi ilanına gelen başvuruları değerlendirir; başka ilanlara başvurabilir. | Mentor olabilir ve mezun ağına katılır. |
+| Akademisyen | `ACADEMIC` | Kendi profilini ve oluşturduğu kurumsal duyuruları yönetir. | Akademik etkinlik ve mentorluk süreçlerine katkı sağlar. |
+| Yönetici | `ADMIN` | Kullanıcı/rol yönetimi ile tüm duyuru, ilan ve başvuruların yönetimini yürütür. | Etkinlik ve mentorluk süreçlerini yönetir. |
+
+Rol üyelikleri Django `Group` üzerinden tutulur; ayrıca `UserProfile.role` veya ikinci bir rol tablosu eklenmez. Bir hesap birden fazla gruba üye olabilir; örneğin mezun bir akademisyen `ALUMNI` ve `ACADEMIC` yetkilerini birlikte kullanabilir. Kişisel başvuru tüm aktif hesaplara açıktır; hesaba bağlı profil gerekir. Yayınlama ve yönetim yetkileri gerçek grup üyeliklerinden gelir.
+
+`is_staff`, Django Admin'e giriş koşullarından biridir; tek başına portal yöneticisi yetkisi vermez. Admin ekranları ayrıca Django model izinlerini denetler. `is_superuser` teknik yönetim içindir; günlük portal yönetimi `ADMIN` grubuyla yürütülür. Rol atama ve kaldırma yalnızca yetkili yönetim akışından yapılır; kullanıcı profil formuyla kendisine rol veremez.
+
+### 3.5. Rol ve Yetki Matrisi
+
+**Uygulanan matris:** “Kendi”, oturumdaki hesaba bağlı profili veya bu profilin oluşturduğu kaydı; “Tümü”, yönetim kapsamındaki kayıtları ifade eder. Birden fazla topluluk rolünün izinleri birleştirilir; kişisel sayfalarda sahiplik ve başvuru kuralları uygulanır. Yönetici CRUD işlemleri geniş yetkilerini korur.
+
+Duyuru, sınırlı mezun rehberi ve açık ilan okuma aktif oturum gerektirir; grup veya üyelik onayı aranmaz. Rolü olmayan/onay bekleyen aktif hesap da kendi profilini ve güvenliğini yönetebilir, bağlı profili varsa kendi adına başvuru yapabilir. Güncel kişisel rotalar Bölüm 15’tedir.
+
+| İşlem | Ziyaretçi | Öğrenci | Mezun | Akademisyen | Yönetici |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| Yayındaki duyuru ve açık ilanları okuma | Hayır | Evet | Evet | Evet | Evet |
+| Üye rehberini görüntüleme | Hayır | Sınırlı profil | Sınırlı profil | Sınırlı profil | Tümü |
+| Profil bilgisi düzenleme | Hayır | Kendi | Kendi | Kendi | Tümü |
+| Hesap etkinleştirme/devre dışı bırakma ve rol atama | Hayır | Hayır | Hayır | Hayır | Evet |
+| Duyuru oluşturma | Hayır | Hayır | Hayır | Evet | Evet |
+| Duyuru düzenleme ve yayına alma/kaldırma | Hayır | Hayır | Hayır | Kendi | Tümü |
+| İş/staj ilanı oluşturma | Hayır | Hayır | Evet | Hayır | Evet |
+| İlan düzenleme ve yayından kaldırma | Hayır | Hayır | Kendi | Hayır | Tümü |
+| İş/staj başvurusu oluşturma | Hayır | Kendi adına | Kendi adına | Kendi adına | Bağlı profiliyle kendi adına |
+| Başvuru ve CV görüntüleme | Hayır | Kendi başvurusu | Kendi başvurusu / kendi ilanına gelenler | Kendi başvurusu | Tümü |
+| Ön yazı/CV düzenleme ve başvuruyu geri çekme | Hayır | Kendi, izinli durumda | Kendi, izinli durumda | Kendi, izinli durumda | Bağlı profiliyle kendi başvurusu |
+| Başvuruyu inceleme, kabul veya reddetme | Hayır | Hayır | Kendi ilanına gelenler | Hayır | Tümü |
+
+Rolü olmayan veya onay bekleyen aktif hesaplar da matrisin okuma ve kendi adına başvuru işlemlerini kullanır. İlan/duyuru yayınlama, başvuru değerlendirme ve yönetim işlemlerinde grup ve sahiplik denetimi sürer.
+
+Üye rehberindeki sınırlı profil; ad, okul, şehir ve paylaşımı uygun kariyer alanlarını kapsar. Doğum tarihi ve başvuru/CV bilgileri rehber yanıtına dahil edilmez. Üye rehberi `portal/directory.html` ile yalnızca ad, okul ve şehir sunar; tam yönetim `to_dict()` çıktısını kullanmaz.
+
+### 3.6. Kayıt Sahipliği ve Yetkilendirme Kuralları
+
+1. **İşlemi yapan hesap:** Korumalı portal işlemleri doğrulanmış ve aktif giriş hesabını kullanır. Hesaba bağlanmamış eski profiller üzerinden kişisel işlem yapılamaz. Atanmamış veya bilinmeyen gruplar ek yetki sağlamaz.
+2. **Sunucunun belirlediği sahiplik:** Olağan kullanıcı akışında `poster_id`, `applicant_id` ve `author_user_id` oturumdaki hesaba bağlı profilden belirlenir. Kişisel formlar gövdedeki sahiplik/rol alanlarını ve TR/EN alias’larını işlemez; sahiplik oturumdan gelir. Yönetim CRUD/API alanı ayrı geniş yönetim yetkileri kullanır.
+3. **İç içe rotalar:** `/users/<user_id>/...` adresindeki ID giriş yapan hesabın ID'si değildir; `UserProfile.id` değeridir. Önce hesap–profil bağı ve rol, sonra üst–alt kayıt ilişkisi kontrol edilir. Aynı politika doğrudan, iç içe ve `/create/`, `/update/`, `/patch/`, `/delete/` rota alias'larında uygulanır.
+4. **İlan sahipliği:** Mezun yalnızca `job.poster_id == actor_profile.id` olan ilanı değiştirebilir ve bu ilana gelen başvuruları değerlendirebilir. Kendi açtığı ilana başvuramaz. Sahibi olmayan eski ilanları yalnızca yönetici yönetir.
+5. **Duyuru sahipliği:** Akademisyen yalnızca `announcement.author_user_id == actor_profile.id` olan duyuruyu yönetebilir. Serbest metin `author` eşitliğinden sahiplik çıkarılmaz; eski sahipsiz duyuruları yönetici yönetir.
+6. **Başvuru sınırları:** Aday kendi ön yazısını/CV'sini ve izinli geri çekme işlemini yönetir; kendisini kabul edemez. İlan sahibi adayın başvuru metnini/CV'sini değiştiremez. `job_id` ve `applicant_id` oluşturma sonrasında değiştirilemez. Durum geçişleri Bölüm 5.3'e uyar.
+7. **Veri koruma:** Normal portal akışında hesabı devre dışı bırakma ve ilanı yayından kaldırma tercih edilir. Kişisel alan fiziksel silme sunmaz. Yönetici CRUD alanındaki `CASCADE` silme davranışını ayrıca sınırlama işi planlanmaktadır. Geri çekme başvuruyu silmez; `WITHDRAWN` yapar.
+8. **Katmanlar:** Controller doğrulanmış aktörü servise iletir; servis rolü, kayıt sahipliğini ve durum geçişini denetler. Liste sorguları ve detay erişimleri aynı kapsama göre filtrelenir. Şablondaki buton görünürlüğü yetki denetiminin yerine geçmez; Kişisel Web servisleri domain kurallarını uygular; yönetim Web/API ve Admin yalnızca yetkili yöneticilere açılır, genel CRUD davranışını korur.
+
 ---
 
 ## 4. Hedef Veritabanı Şeması (To-Be Database Schema)
 
 ### 4.1. Varlık İlişki Diyagramı (ERD)
+
+İlk diyagram **mevcut dört domain modelini** gösterir. Hesap/rol ilişkileri Bölüm 4.3'te; henüz uygulanmamış mezuniyet uzantısı Bölüm 4.2.C'dedir.
 
 ```mermaid
 erDiagram
@@ -219,32 +305,25 @@ erDiagram
         string city "NOT NULL, max 100"
         string school "NOT NULL, max 200"
         datetime created_at "Auto now add"
+        int auth_user_id FK, UK "Nullable, Django hesabı"
+        string requested_role "Boş veya STUDENT, ALUMNI, ACADEMIC"
+        string membership_status "NONE, PENDING, APPROVED, REJECTED"
     }
 
     CORE_ANNOUNCEMENT {
         int id PK "Auto Increment"
+        int author_user_id FK "Nullable, UserProfile ilişkisi"
         string title "NOT NULL, max 200"
         text content "NOT NULL"
         string author "NOT NULL, default Mezunlar Koordinatörlüğü"
         string category "NOT NULL, default Genel, max 50"
         boolean is_active "NOT NULL, default True"
         datetime created_at "Auto now add"
-        int author_user_id FK "Nullable, UserProfile ilişkisi"
-    }
-
-    CORE_ALUMNIDETAIL {
-        int id PK "Auto Increment"
-        int user_id FK "OneToOne UserProfile"
-        int graduation_year "Nullable"
-        string department "max 150"
-        string current_company "max 150"
-        string current_title "max 150"
-        string linkedin_url "max 255"
     }
 
     CORE_JOBPOSTING {
         int id PK "Auto Increment"
-        int poster_id FK "Nullable, UserProfile ilişkisi (İlan Sahibi Mezun)"
+        int poster_id FK "Nullable, UserProfile ilişkisi"
         string title "NOT NULL, max 120 (Pozisyon Adı)"
         string company_name "NOT NULL, max 150 (Şirket/Kurum)"
         text description "NOT NULL, boş olabilir (İş Tanımı)"
@@ -263,16 +342,15 @@ erDiagram
         int id PK "Auto Increment"
         int job_id FK "NOT NULL, JobPosting ilişkisi"
         int applicant_id FK "NOT NULL, UserProfile ilişkisi"
-        text cover_letter "Nullable/Blank (Ön Yazı / Motivasyon)"
+        text cover_letter "NOT NULL, boş olabilir (Ön Yazı / Motivasyon)"
         string resume_url "Nullable, max 255 (CV / Özgeçmiş Linki)"
         string status "NOT NULL, default PENDING, max 30"
         datetime created_at "Auto now add"
         datetime updated_at "Auto now"
     }
 
-    CORE_USERPROFILE ||--o{ CORE_ANNOUNCEMENT : "yayınlayabilir (opsiyonel FK)"
-    CORE_USERPROFILE ||--o| CORE_ALUMNIDETAIL : "genişletir (1:1)"
-    CORE_USERPROFILE ||--o{ CORE_JOBPOSTING : "ilan verir / paylaşır (1:N)"
+    CORE_USERPROFILE o|--o{ CORE_JOBPOSTING : "ilan verir / paylaşır (1:N)"
+    CORE_USERPROFILE o|--o{ CORE_ANNOUNCEMENT : "duyuru oluşturur (1:N)"
     CORE_USERPROFILE ||--o{ CORE_APPLICATION : "başvuruda bulunur (1:N)"
     CORE_JOBPOSTING ||--o{ CORE_APPLICATION : "başvuru toplar (1:N)"
 ```
@@ -290,6 +368,9 @@ Bu tablo mevcut SQLite veritabanında çalışmaktadır.
 | `city` | `CharField(max_length=100)` | `VARCHAR(100)` | `NOT NULL` | Yaşadığı Şehir |
 | `school` | `CharField(max_length=200)` | `VARCHAR(200)` | `NOT NULL` | Okulu / Üniversitesi |
 | `created_at` | `DateTimeField(auto_now_add=True)`| `DATETIME` | `NOT NULL` | Oluşturulma Zamanı |
+| `auth_user_id` | `OneToOneField(settings.AUTH_USER_MODEL)` | `INTEGER` | `NULL, UNIQUE, ON DELETE SET_NULL` | Giriş hesabı; eski profillerde boş |
+| `requested_role` | `CharField(max_length=10, choices=MembershipRole.choices)` | `VARCHAR(10)` | `NOT NULL, BLANK` | Üyelik talebi; varsayılan boş, yetki vermez |
+| `membership_status` | `CharField(max_length=10, choices=MembershipStatus.choices)` | `VARCHAR(10)` | `NOT NULL` | Eski kayıtta `NONE`, yeni kayıtta `PENDING` |
 
 #### B. `core_announcement` (Duyuru Tablosu)
 
@@ -301,6 +382,7 @@ Bu tablo mevcut SQLite veritabanında çalışmaktadır.
 | `title` | `CharField(max_length=200)` | `VARCHAR(200)` | `NOT NULL` | - | Duyuru Başlığı (min 3 kar.) |
 | `content` | `TextField` | `TEXT` | `NOT NULL` | - | Duyuru İçeriği (min 5 kar.) |
 | `author` | `CharField(max_length=100)` | `VARCHAR(100)` | `NOT NULL` | `'Mezunlar Koordinatörlüğü'` | Yayınlayan Birim/Kişi |
+| `author_user_id` | `ForeignKey(UserProfile)` | `INTEGER` | `NULL, ON DELETE SET_NULL` | Gerçek duyuru sahibi; 0007 ile eklendi |
 | `category` | `CharField(max_length=50)` | `VARCHAR(50)` | `NOT NULL, db_index=True` | `'Genel'` | Kategori |
 | `is_active` | `BooleanField` | `BOOLEAN` | `NOT NULL, db_index=True` | `True` | Yayında Olma Durumu |
 | `created_at` | `DateTimeField(auto_now_add=True)`| `DATETIME` | `NOT NULL` | `now()` | Yayınlanma Zamanı |
@@ -319,7 +401,7 @@ Bu tablo mevcut SQLite veritabanında çalışmaktadır.
 
 #### D. `core_jobposting` (İş & Staj İlanları Tablosu - Faz 3 / Kariyer Portalı)
 
-Mezunların, partner kurumların veya kariyer ofisinin açtığı iş, staj ve proje bazlı çalışma fırsatlarını ilişkisel veritabanında saklayan, Domain-Driven Design prensiplerine uygun çekirdek modeldir. `core_userprofile` ile opsiyonel Foreign Key ilişkisine sahiptir; böylece ilanı yayınlayan mezun/yetkili ile ilan arasında doğrudan bağ kurulur.
+İş, staj ve proje bazlı çalışma fırsatlarını ilişkisel veritabanında saklayan çekirdek modeldir. `core_userprofile` ile opsiyonel Foreign Key ilişkisi ilanı yayınlayan profili gösterir. Hedef yetki modelinde ilanı mezun veya yönetici yayınlar; partner kurum adı ayrı bir giriş hesabı veya işveren rolü anlamına gelmez.
 
 ##### Veri Sözlüğü (Data Dictionary)
 
@@ -619,6 +701,51 @@ class Application(models.Model):
 
 ---
 
+### 4.3. Kimlik ve Rol Şeması
+
+Django'nun kimlik altyapısı kullanılır; giriş bilgileri profil tablosunda saklanmaz. `AUTH_USER` aşağıda varsayılan Django kullanıcı tablosunu temsil eder; ORM ilişkisi `settings.AUTH_USER_MODEL` üzerinden kurulmuştur. Hesap–profil ve duyuru–sahip ilişkileri ile kişisel sayfalarda rol/sahiplik denetimi mevcuttur.
+
+```mermaid
+erDiagram
+    AUTH_USER {
+        int id PK
+        string username UK
+        string password "Django parola ozeti"
+        boolean is_active
+        boolean is_staff
+        boolean is_superuser
+    }
+    AUTH_GROUP {
+        int id PK
+        string name UK "STUDENT, ALUMNI, ACADEMIC, ADMIN"
+    }
+    AUTH_USER_GROUPS {
+        int id PK
+        int user_id FK
+        int group_id FK
+    }
+    CORE_USERPROFILE {
+        int id PK "Mevcut profil ID korunur"
+        int auth_user_id FK, UK "Mevcut, nullable"
+    }
+    AUTH_USER ||--o{ AUTH_USER_GROUPS : "uyelik"
+    AUTH_GROUP ||--o{ AUTH_USER_GROUPS : "rol"
+    AUTH_USER o|--o| CORE_USERPROFILE : "hesap ve profil bagi"
+```
+
+| Tablo / alan | Durum | Hedef kısıt ve davranış |
+| :--- | :--- | :--- |
+| Django `auth_user`, `auth_group`, kullanıcı–grup ve izin tabloları | Üyelik onayında topluluk grubu; yönetici kurulumunda `ADMIN` grubu ve panel izinleri hazırlanır. | Yönetim paneli izinleri ve kişisel sayfaların grup/sahiplik kuralları mevcuttur. |
+| `core_userprofile.auth_user_id` | Mevcut; `0006_registration_accounts` ile eklendi. | `OneToOneField(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=SET_NULL)`; bir hesap en fazla bir profile bağlanır. Eski profil ID'leri korunur. |
+| `core_userprofile.requested_role`, `membership_status` | Mevcut; `0006_registration_accounts` ile eklendi. | Rol talebi ve değerlendirme durumu; gerçek yetkinin kaynağı olan Django gruplarından ayrıdır. |
+| `core_announcement.author_user_id` | Mevcut; `0007_announcement_owner` ile eklendi. | `ForeignKey(UserProfile, null=True, blank=True, on_delete=SET_NULL)`; duyuruyu oluşturan profili belirtir. Mevcut `author` birim/kişi etiketi olarak korunur. |
+| `core_jobposting.poster_id` | Mevcut, nullable FK. | Şema korunur; yeni portal ilanında sahiplik sunucuda atanır. Eski `NULL` sahipli ilanlar yönetici kapsamındadır. |
+| `core_application.applicant_id` | Mevcut, zorunlu FK. | Şema ve mevcut başvuru ilişkileri korunur; yeni başvuruda oturum profilinden atanır. |
+
+Grup üyeliği **işlem türünü**, profil ilişkisi ise **hangi kayıt üzerinde işlem yapılabileceğini** belirler. Django model izinleri tek başına nesne sahipliğini doğrulamadığından Bölüm 3.6’daki kişisel servis politikaları ayrıca uygulanır. `auth_user_id` için OneToOne tekillik indeksi ve `author_user_id` için FK indeksi yeterlidir; ilk aşamada rol bilgisini profil tablosuna kopyalayan ek indeks/alan oluşturulmaz.
+
+---
+
 ## 5. Veri Bütünlüğü, İndeksleme ve Kısıtlar (Constraints)
 
 ### 5.1. İndeksleme Stratejisi
@@ -644,6 +771,7 @@ class Application(models.Model):
 1. **Kullanıcı Modeli (`core_userprofile`):**
    - Kullanıcı adı en az 2 karakter olmalıdır.
    - Doğum tarihi geçerli takvim formatında (`YYYY-MM-DD`, `DD.MM.YYYY` vb.) olmalıdır.
+   - Planlanan rol yönetiminde rol/grup, `is_staff`, `is_superuser` ve hesap–profil bağlantısı genel profil CRUD gövdesinden değiştirilemez. Türkçe/İngilizce alias kullanımı bu sınırı değiştirmez.
 2. **Duyuru Modeli (`core_announcement`):**
    - Başlık boş olamaz ve en az 3 karakter olmalıdır.
    - İçerik boş olamaz ve en az 5 karakter olmalıdır.
@@ -658,11 +786,24 @@ class Application(models.Model):
    - Başvuru adresi (`application_url`) eğer girilmişse geçerli `http://` veya `https://` protokolü içeren bir URL formatında olmalıdır.
    - Son başvuru tarihi (`deadline`) eğer girilmişse geçerli bir tarih olmalı; yeni ilan oluşturulurken geçmiş bir tarih girilemez (`deadline >= today`).
 4. **Başvuru Modeli (`core_application`):**
-   - Mükerrer Başvuru Yasağı: Bir mezun aynı ilana birden fazla aktif başvuru yapamaz (`job_id` + `applicant_id` tekildir).
+   - Mükerrer Başvuru Yasağı: Bir öğrenci/mezun aynı ilana ikinci bir başvuru yapamaz (`job_id` + `applicant_id` tekildir). Bu kısıt `WITHDRAWN` dahil tüm durumlarda geçerlidir; geri çekme yeniden başvuru hakkı oluşturmaz.
    - İlan Durumu: Yalnızca aktif (`is_active=True`) ve süresi geçmemiş ilanlara yeni başvuru kabul edilir.
    - Durum Değerleri: `status` alanı yalnızca `PENDING`, `IN_REVIEW`, `ACCEPTED`, `REJECTED`, `WITHDRAWN` değerlerini alabilir.
    - CV Bağlantısı: `resume_url` eğer doldurulmuşsa geçerli `http://` veya `https://` protokolüne sahip olmalıdır.
    - Ön Yazı: `cover_letter` isteğe bağlıdır ancak en fazla 3000 karakter olabilir.
+
+### 5.3. Başvuru Durum Geçişleri ve Yetkili Aktörler
+
+Kişisel servis aşağıdaki aktör ve geçiş kurallarını transaction içinde uygular. Yönetim CRUD/API ve Admin geçerli durum değerlerini kontrol eden geniş yönetim akışlarını korur; bunlara aynı geçiş kısıtlarını uygulama işi ayrıdır.
+
+| Başlangıç | Hedef | Yetkili aktör | Koşul |
+| :--- | :--- | :--- | :--- |
+| Yeni başvuru | `PENDING` | Aktif hesabına bağlı profili olan aday | Aktif ve süresi geçmemiş ilan; kendi adına, kendi ilanı dışında, mükerrer olmayan başvuru. İstemci başlangıç durumunu seçemez. |
+| `PENDING` | `IN_REVIEW` | İlan sahibi mezun veya yönetici | İlgili ilan üzerindeki değerlendirme yetkisi doğrulanır. |
+| `PENDING` / `IN_REVIEW` | `ACCEPTED` / `REJECTED` | İlan sahibi mezun veya yönetici | Aday kendi başvurusunu değerlendiremez; ilan sahibi yalnızca kendi ilanına gelenleri değerlendirebilir. |
+| `PENDING` / `IN_REVIEW` | `WITHDRAWN` | Başvuruyu yapan aday | Yalnızca kendi başvurusunu geri çekebilir. |
+
+`ACCEPTED`, `REJECTED` ve `WITHDRAWN` normal portal akışında son durumlardır. Aday yalnızca `PENDING` durumunda ön yazı/CV düzenleyebilir. İlanın kapanması yeni başvuruyu engeller; önceden alınmış başvurunun değerlendirilmesini veya izinli geri çekilmesini engellemez. Kişisel güncellemeler aynı transaction içinde satırı yeniden okur ve kilit ister. SQLite’da `select_for_update` satır kilidi sağlamaz; PostgreSQL üzerinde kilitleme ayrıca doğrulanmalıdır.
 
 ---
 
@@ -689,6 +830,15 @@ Yerel geliştirmede `env.example` şablonu SQLite’ı seçer ve uygulama `db.sq
 
 Yerel SQLite üzerinde uygulamadan önce ayrı bir yedek alındı. Migration sonrasında dört domain tablosundaki kayıtların ve yabancı anahtarların korunduğu doğrulandı. Yeni kurulumlarda ve mevcut şema yükseltmelerinde `python manage.py migrate` bu adımı da uygular.
 
+### Kimlik ve Rol Yönetimine Geçiş (Planlanan)
+
+1. Mevcut veritabanı yedeklenir; profil, ilan ve başvuru ID/ilişkileri karşılaştırma için kaydedilir. `seed --fresh` veri göçünde kullanılmaz.
+2. `0006_registration_accounts` uygulandı: nullable `UserProfile.auth_user`, boş varsayılanlı `requested_role` ve `NONE` varsayılanlı `membership_status` eklendi. Öncesinde yedek alındı; 87 profil, 24 duyuru, 26 ilan ve 2 başvurunun önceki tüm alan değerleri ile FK bütünlüğü korundu. `0007_announcement_owner` ayrıca nullable duyuru sahipliği ekledi; bu adımda 88 profil, 24 duyuru, 26 ilan, 2 başvuru ve 2 hesabın önceki tüm alan değerleri ve FK bütünlüğü yedekle karşılaştırılarak korundu.
+3. `STUDENT`, `ALUMNI`, `ACADEMIC`, `ADMIN` grupları ve gerekli izin eşlemeleri idempotent bir kurulum adımıyla hazırlanır. Genel seeder çalıştırmak kullanıcıya yönetici/superuser yetkisi vermez.
+4. Eski profiller, doğrulanmış hesap eşleştirmesiyle bağlanır; isim, okul, doğum tarihi veya profil ID'sinden hesap/rol tahmin edilmez. Eşleştirilemeyen kayıtlar bağlantısız korunur; kullanıcı tarafından sahiplenilemez. Eski `author` metninden duyuru sahibi otomatik üretilmez.
+5. Rol atama yalnızca yönetim akışında yapılır. Öğrencinin mezun olması gibi değişiklikler, aynı hesap ve profil korunarak doğrulanmış grup üyeliği güncellemesiyle yürütülür; ilan ve başvuru FK'leri değişmez. İlk yönetici hesabı açık bir yönetim kurulumuyla atanır.
+6. Web/API politikaları devreye alındığında eski açık CRUD erişimi korunmaz; oturum ve yetki gereksinimleri uygulanır. Alan alias'ları ve kayıt ID'leri korunur. Eşleştirme sonrası tüm kayıtların ve ilişkilerin korunduğu kontrol edilir.
+
 ---
 
 ## 7. Adım Adım Veritabanı İnşa Reçetesi (Execution Roadmap)
@@ -696,7 +846,7 @@ Yerel SQLite üzerinde uygulamadan önce ayrı bir yedek alındı. Migration son
 Bu bölüm, bugün ve devamında yapacağımız işlemleri adım adım tarif eden operasyonel reçetedir:
 
 ```mermaid
-flowchart LR
+flowchart TD
     Step1["Adım 1: Reçete (ddd.md)"] --> Step2["Adım 2: ORM Modelleri"]
     Step2 --> Step3["Adım 3: Migration'lar"]
     Step3 --> Step4["Adım 4: Servis Katmanı"]
@@ -765,6 +915,26 @@ flowchart LR
 - [x] `ApplicationController` (Web HTML) ve `ApiApplicationController` (REST API) Doğrudan (`/applications/`, `/api/applications/`) ve İlişkisel (`/jobs/<id>/applications/`, `/users/<id>/applications/`) rotalarının tanımlanması.
 - [x] Başvuru yönetimi birim ve doğrudan/iç içe rota entegrasyon testlerinin yazılması.
 
+### Adım 10: Kimlik Doğrulama ve Rol Bazlı Yetkilendirme
+
+- [x] Mevcut kullanıcı modeli ve Auth/RBAC eksiklerinin belgelenmesi; öğrenci, mezun, akademisyen, yönetici ve ziyaretçi kapsamının tanımlanması.
+- [x] Rol/yetki matrisi, kayıt sahipliği, hedef kimlik şeması ve başvuru durum geçişlerinin dokümante edilmesi.
+- [x] Web kayıt, e-posta ile giriş, POST ile çıkış ve oturum gerektiren hesap ekranının kurulması; bu akışlarda CSRF denetimi.
+- [x] Nullable hesap–profil ilişkisi ve üyelik talebi alanlarının `0006` ile veri kaybı olmadan eklenmesi; yeni hesabın kendi profiliyle atomik oluşturulması.
+- [x] Yetkili yönetici için Admin üyelik onay/red işlemleri; onayda istenen topluluk grubunun eklenmesi.
+- [x] Türkçe yönetim paneli, kullanıcı/rol yönetimi, sınırlı `ADMIN` izinleri ve `create_portal_admin` komutu.
+- [x] Session ile çalışan mevcut CRUD/API rotalarına kimlik ve CSRF politikasının uygulanması; Web `302`, API `401` ve JSON CSRF `403` yanıtları.
+- [x] Nullable duyuru–yazar ilişkisinin `0007` ile eklenmesi; eski yazar metinlerinden sahiplik tahmin edilmemesi.
+- [ ] Eski profillerin doğrulanmış hesaplara bağlanması.
+- [ ] Django gruplarının ve izinlerinin idempotent kurulması; yönetici tarafından rol atama/kaldırma akışının hazırlanması.
+- [x] Kişisel sayfalarda aktör, grup, nesne sahipliği ve oturumdan sahiplik atama; genel yönetim Web/API rotaları ve alias’larının yöneticiyle sınırlandırılması.
+- [x] Üye listelerinde aktif içerik, süresi dolmamış ilan, sınırlı profil çıktısı; kişisel başvuru sorgularında sahiplik kapsamı.
+- [ ] Başvuru durum geçişleri, kendi ilanına başvuru yasağı ve eşzamanlı güncellemelerin transaction içinde doğrulanması; yönetim işlemlerine aynı domain kurallarının uygulanması.
+- [ ] Hesap devre dışı bırakma, ilanı yayından kaldırma ve ilişkili kayıtların fiziksel silinmesini engelleyen servis kurallarının kurulması.
+- [ ] Rol bazlı demo hesaplarının hazırlanması; matris, birden fazla rol, yetkisiz erişim ve veri koruma testlerinin tamamlanması.
+- [x] Swagger'a session/CSRF gereksinimleri ile `401`/`403` yanıtlarının eklenmesi; değişen erişim sözleşmesinin README'ye işlenmesi.
+- [x] Swagger’da iş API’lerinin yöneticiyle sınırlandırılması ve rol kaynaklı JSON `403` sözleşmesi.
+
 ---
 
 ## 8. Database Factory & Seeder Mimarisi
@@ -803,9 +973,25 @@ python manage.py seed --fresh --no-input
 python manage.py seed --seed 42
 ```
 
+### Rol Bazlı Demo Verileri (Planlanan)
+
+Mevcut `UserProfileFactory` ve `UserProfileSeeder` yalnızca profil oluşturur; giriş hesabı veya rol üretmez. Kimlik yönetimi eklendiğinde örnek veri seti aşağıdaki senaryoları kapsamalıdır. Henüz rol seçen bir CLI parametresi yoktur.
+
+| Senaryo | Beklenen veri ve kontrol |
+| :--- | :--- |
+| Öğrenci | Bağlı aktif hesap, `STUDENT` grubu ve kendisine ait başvurular. |
+| Mezun | `ALUMNI` grubu, kendisine ait ilan ve bu ilana başka adaylardan gelen başvurular. |
+| Akademisyen | `ACADEMIC` grubu ve `author_user` ile kendisine bağlı duyuru. |
+| Yönetici | Yalnızca açıkça seçilen geliştirme/test kurulumunda `ADMIN` grubu; otomatik superuser ataması yok. |
+| Birden fazla rol | `ALUMNI` + `ACADEMIC`; hem kendi ilanını hem kendi duyurusunu yönetebilme. |
+| Bağlantısız profil / pasif hesap | Bağlantısız profil üzerinden kişisel işlem ve pasif hesaba korumalı erişim verilmez. |
+| Rolü olmayan / onay bekleyen aktif hesap | Güvenli okuma, kendi profil/şifre ve bağlı profille kendi adına başvuru; yayınlama/yönetim yetkisi verilmez. |
+
 ---
 
 ## 9. Doğrulama ve Kalite Kriterleri (Acceptance Checklist)
+
+Önceki 209 teste eklenen 8 temel erişim testiyle toplam **217 test geçti**. Eski CRUD testleri gerçek yönetici oturumlarıyla çalışır; kişisel testler aday/mezun/akademisyen hesaplarının erişimini, sahipliği ve gizliliği doğrular. PostgreSQL eşzamanlılık testi ve yönetici akışlarına ortak geçiş kısıtları ayrıca planlanmaktadır.
 
 | Kriter | Açıklama | Durum |
 | :--- | :--- | :--- |
@@ -822,8 +1008,23 @@ python manage.py seed --seed 42
 | **Kalıcılık Testi** | Sunucu kapatılıp açıldığında girilen veriler veritabanında kalıyor mu? | ✅ **Kalıcı (SQLite & PostgreSQL ACID)** |
 | **Dokümantasyon** | İlan oluşturma ve güncelleme şemaları Swagger’da tanımlı mı? | ✅ **Doğrudan ve kullanıcıya bağlı rotalar belgelendi** |
 | **HTTP Hata Yönetimi** | Web ve API yanıtlarında 404 ile 5xx davranışları doğrulandı mı? | ✅ **Ortak web sayfaları, API JSON yanıtları ve durum kodları test edildi** |
-| **Regresyon Güvencesi** | Tüm birim ve entegrasyon testleri başarıyla geçiyor mu? | ✅ **116 test geçti** |
+| **Regresyon Güvencesi** | Tüm birim ve entegrasyon testleri başarıyla geçiyor mu? | ✅ **217 test geçti; kayıt/üyelik, auth/CSRF, yönetim paneli ve navigasyon testleri dahil** |
 
+### Rol ve Yetki Kabul Kriterleri
+
+| Kriter | Beklenen doğrulama | Durum |
+| :--- | :--- | :--- |
+| Hesap–profil ayrımı | Profil CRUD işlemi giriş hesabı/rol üretmez; register hesabı ve yeni profili birlikte oluşturur; bir hesap en fazla bir profile bağlıdır. | Doğrulandı |
+| Kayıt ve üyelik onayı | Yinelenen e-posta, şifre kuralları, CSRF, yetkisiz yönetici rolü seçimi ve onay/red işlemleri doğrulanır. | Doğrulandı |
+| Rol matrisi | Her rolün izinli ve yasak işlemleri; oturumsuz, pasif, rolsüz ve birden fazla rol senaryoları doğrulanır. | Kişisel Web ve yönetim API erişimi doğrulandı |
+| Kayıt sahipliği | Başka profil/ilan/duyuru/başvuru ID'si kullanılarak doğrudan veya iç içe rotadan işlem yapılamaz. | Kişisel akışlar doğrulandı |
+| Yetki yükseltme engeli | Profil/ilan/başvuru gövdelerindeki sahiplik ve rol alanları ile TR/EN alias'ları yetki kazandırmaz. | Kişisel formlar doğrulandı |
+| Başvuru yaşam döngüsü | Kendini kabul etme, kendi ilanına başvurma, izinsiz durum geçişi ve geri çekme sonrası mükerrer başvuru reddedilir. | Kişisel akışlar doğrulandı; PostgreSQL eşzamanlılık testi bekliyor |
+| Alan bazlı erişim | Aday başkasının CV'sini göremez; ilan sahibi adayın CV'sini değiştiremez; rehber doğum tarihi içermez. | Doğrulandı |
+| Kanal tutarlılığı | Web, API, tüm rota alias'ları ve yönetim akışları aynı domain politikalarını uygular. | Yönetim CRUD erişimi sınırlı; ortak durum kuralları planlandı |
+| Eski veriler | Migration ve eşleştirme sonrası profil ID'leri, duyuru metinleri, ilanlar ve başvurular korunur; bağlantısız kayıtlara yetki verilmez. | 0007 kayıt koruması doğrulandı; eski hesap eşleştirmesi bekliyor |
+| Oturum ve CSRF sözleşmesi | Oturumsuz API isteğinde JSON `401`, Web'de giriş yönlendirmesi; eksik/geçersiz CSRF ile API isteğinde JSON `403`. | Doğrulandı |
+| Rol/sahiplik sözleşmesi | Rol/profil eksikliği `403`; kişisel kapsam dışı kayıt `404`. | Doğrulandı |
 
 ---
 
@@ -833,6 +1034,7 @@ python manage.py seed --seed 42
 
 | Middleware | Yanıt davranışı |
 | :--- | :--- |
+| `AuthMiddleware` | Açıkça public işaretlenmeyen view'larda aktif oturum ister. Web'i girişe yönlendirir; API'ye JSON `401` döndürür. Korumalı yanıtları `no-store` yapar. |
 | `handle_not_found` | Bilinmeyen web rotaları ve bulunamayan kayıtlar `templates/404.html` ile aynı URL’de HTTP `404` gösterir. Tanımsız API rotaları `{"status":"error","message":"İstenen API adresi bulunamadı."}` döndürür. Tanımlı API rotalarında kayda özgü JSON hata yanıtı korunur. |
 | `guard_server_errors` | Django’dan dönen `500–599` yanıtlarının durum kodunu korur. Web için `templates/server_error.html`, API için `{"status":"error","message":"Sunucu isteği şu anda işleyemiyor."}` kullanılır. Yanıta `no-store` eklenir ve varsa `Retry-After` başlığı korunur. |
 | `log_requests` | İstek zincirinin dışından son yanıtı kaydeder. Terminalde `time`, `method`, `route`, `res.type` ve `duration` başlıkları ilk satırda, değerler ikinci satırda gösterilir. Süre milisaniye cinsindendir. |
@@ -841,3 +1043,112 @@ Bir ilan veya başvuru bulunamadığında ya da iç içe rotadaki üst kayıtla 
 
 5xx istek kayıtları `ERROR` seviyesinde terminale ve `logs/error.logs` dosyasına eklenir. Dosya çalışma zamanında oluşturulur. `logs/` dizini Git ve Docker derleme bağlamı dışında tutulur.
 
+### Kimlik ve Yetki Hataları
+
+| Durum | Web | REST API |
+| :--- | :--- | :--- |
+| Korumalı işlemde oturum yok | Giriş sayfasına yönlendirme | HTTP `401`, ortak JSON hata biçimi |
+| Aktif oturum var; rol veya gerekli hesap–profil bağı uygun değil | HTTP `403` | Yönetici rolü yoksa JSON `403` |
+| Kişisel sorgu kapsamında kayıt yok / başka hesabın kaydı | HTTP `404` | Yönetici rolü yoksa JSON `403`; yönetici sorgusunda olmayan kayıt `404` |
+| Kayıt yok veya iç içe rotadaki üst kayıtla eşleşmiyor | Mevcut HTTP `404` sayfası | HTTP `404`, ortak JSON hata biçimi |
+
+Oturum kontrolü, veri döndürülmeden middleware'de yapılır. Oturumsuz Web yönlendirmesi, API `401` ve CSRF kaynaklı JSON `403` uygulanmıştır. Rol eksikliği `403`; kişisel kapsam dışındaki kayıt `404` döndürür. `401`/`403` yanıtları 5xx guardian tarafından sunucu hatasına çevrilmez; mevcut logger durum kodlarını kaydetmeye devam eder.
+
+---
+
+## 11. Kayıt ve Üyelik Akışı
+
+`GET /register/` formu gösterir; `POST /register/` doğrulamadan sonra Django hesabını ve kendisine bağlı yeni profili tek transaction'da oluşturur. Hata varsa hiçbir kısmi kayıt kalmaz; form HTTP `400` ile alan hatalarını gösterir. Başarıda kullanıcıya oturum açılır ve `/account/` adresine yönlendirilir. Form yenileme ikinci hesap oluşturmaz. İşlemler `core/forms.py`, `core/services/registration_service.py` ve `core/controllers/auth_controller.py` arasında ayrılmıştır.
+
+| Alan | Davranış |
+| :--- | :--- |
+| Ad soyad | Zorunlu; 2–150 karakter. |
+| E-posta | Zorunlu; geçerli biçim, en fazla 150 karakter; küçük harfe normalize edilir ve büyük/küçük harften bağımsız tekillik kontrol edilir. Django'nun tekil `username` alanı da aynı normalize adresi tutar. |
+| Doğum tarihi | Zorunlu; geçerli tarih, gelecekte olamaz. |
+| Şehir / üniversite | Zorunlu; şehir 1–100, üniversite 2–200 karakter. |
+| Üyelik türü | `STUDENT`, `ALUMNI`, `ACADEMIC` seçeneklerinden biri; `ADMIN` kayıttan seçilemez. |
+| Şifre / şifre tekrar | Eşleşmeli; Django şifre doğrulayıcıları uygulanır. Şifre hash olarak saklanır, hatalı formda tekrar gösterilmez. Göster/gizle düğmesi bulunur. |
+
+Yeni hesap aktiftir; profil `PENDING` durumundadır ve kullanıcıya otomatik grup/izin verilmez. E-posta doğrulama mesajı gönderilmez. Yönetici `/admin/core/userprofile/` ekranındaki onay/red eylemleriyle talebi değerlendirir; `core.approve_membership` izni gereklidir. Onay, istenen topluluk grubunu ekler; red gruba üyelik eklemez. Onaylanmış veya reddedilmiş talepler bu eylemlerle yeniden değerlendirilemez.
+
+`/login/` e-posta ve şifreyle oturum açar, `/logout/` yalnızca CSRF korumalı POST kabul eder. `/account/` yalnızca oturumdaki hesabın profilini ve üyelik durumunu gösterir. Kişisel sayfalarda rol/sahiplik; genel CRUD ve iş API’lerinde yönetici denetimi uygulanır.
+
+---
+
+## 12. Auth Middleware ve Erişim Sözleşmesi
+
+`core.middleware.AuthMiddleware`, Django `LoginRequiredMiddleware` sınıfını temel alır. `AuthenticationMiddleware` hesabı yükler; auth middleware oturumu kontrol eder; ardından `CsrfViewMiddleware` değişiklik yapan isteği doğrular. Middleware yeni migration veya veri dönüşümü gerektirmez.
+
+| Kapsam | Mevcut davranış |
+| :--- | :--- |
+| `/`, `/about`, `/about/`, `/register/`, `/login/` | Public view'lar `login_not_required` ile işaretlidir; giriş/kayıt döngüsü oluşmaz. |
+| Sağlık kontrolü, demo ve Swagger view'ları | Public; aynı view'a bağlı slash'lı/slash'sız alias'lar da aynı politikayı kullanır. |
+| Profil, duyuru, ilan, başvuru ve hesap rotaları | Aktif oturum gerektirir. Web yanıtı `/login/?next=...` adresine yönlendirir; yol ve sorgu parametreleri korunur. |
+| Korumalı `/api/` rotaları | Oturumsuz istekte JSON `401`; HTML veya giriş yönlendirmesi döndürülmez. |
+| Admin | View'ın kendi `admin:login` adresi ve Django staff/izin kontrolleri korunur. |
+| Bilinmeyen rota | URL çözümlenmediğinde auth view kontrolü çalışmaz; mevcut `404` davranışı korunur. |
+
+Oturum kontrolü doğrudan/iç içe tüm rota alias'larında ve tüm HTTP yöntemlerinde çalışır. Yeni view varsayılan olarak korumalıdır; URL prefix'i, query parametresi veya gönderilen kullanıcı ID'si public erişim sağlamaz. Statik dosyalar normal statik dosya sunucusundan servis edilir.
+
+Eski `csrf_exempt` işaretleri kaldırılmıştır. Web formları CSRF token taşır; kullanıcı sayfasındaki JSON istekleri ve aynı origin Swagger çağrıları `X-CSRFToken` gönderir. API CSRF hatası `core.middleware.csrf_failure` üzerinden JSON `403` döner. Form gövdeleri, CSRF katmanının multipart veriyi okuyabilmesi dikkate alınarak ayrıştırılır. GET ile veri değiştiren açık kullanıcı/başvuru rotaları `405` döndürür.
+
+Korumalı yanıtlar `no-store` ile önbellekten korunur. Devre dışı bırakılmış veya kapatılmış oturum yeniden korumalı kaynağa erişemez. Middleware iş API’lerinde yönetici rolünü kontrol eder. Kişisel Web işlemleri servis katmanında grup ve kayıt sahipliği doğrular; onay bekleyen aktif hesaplar güvenli okuma, profil/güvenlik ve kendi adına başvuru işlemlerine erişebilir. Yayınlama ve yönetim için grup/sahiplik denetimi korunur.
+
+
+
+---
+
+## 13. Yönetim Paneli ve ADMIN Rolü
+
+`core.admin_site.AlumniAdminSite`, `/admin/` için özel bir Türkçe yönetim ana ekranı sunar. Profil, duyuru, ilan ve başvuru sayıları; üyelik onay kuyruğu; kullanıcı/rol ve içerik yönetimi bağlantıları yer alır. Ana ekrandaki üyelik işlemleri POST ve CSRF denetimiyle çalışır ve yönetim günlüğüne kaydedilir.
+
+`core.services.admin_service` içindeki rol denetimi aktif hesap, staff işareti ve `ADMIN` grubunu birlikte ister. Teknik superuser hesapları da erişebilir. `ensure_admin_group()` domain modellerinin yönetim izinleriyle üyelik onayını ve `auth.user` görüntüleme/ekleme/değiştirme izinlerini hazırlar; ham izin/grup yönetimi veya kullanıcı silme izni vermez.
+
+Yönetici rolü hesap listesindeki eylemlerden atanıp kaldırılır; üyelik rolleri mevcut onay akışını kullanır. Son aktif yöneticiyi kaldırma veya devre dışı bırakma engellenir. Kullanıcı formları ham grup, izin, staff ve superuser alanlarını düzenlemeye açmaz; teknik superuser hesapları günlük portal yöneticilerinden gizlenir. Portal menüsündeki yönetim bağlantısı aynı rol denetimini kullanır.
+
+İlk/yeni yönetici `python manage.py create_portal_admin --username admin` ile oluşturulur. Şifre iki kez sorulur; mevcut kullanıcı adı varsa işlem durur. Gerçek `ADMIN` grubu atanır, superuser yetkisi verilmez. Şifreler dokümantasyona veya kaynak dosyalara kaydedilmez. Yönetici hesabının çalışması için hayali okul/doğum tarihi içeren bir profil oluşturulmaz.
+
+Bu panel mevcut Django Auth tablolarını kullanır ve yeni migration gerektirmez. Genel yönetim CRUD rotaları yönetici gerektirir; üyeler ayrı okuma ve kişisel sayfaları kullanır.
+
+
+---
+
+## 14. Dinamik Navigasyon
+
+`core/services/navigation_service.py`, gerçek Django grup üyelikleri ve aktif hesap durumundan `navigation_items`, `footer_navigation_items`, `portal_cards` ve `portal_primary_action` üretir. `core.context_processors.portal_access` bu verileri şablonlara aktarır. Ana sayfa ile iç sayfalar aynı menü partial'larını kullanır; roller şablonlarda tekrar tanımlanmaz.
+
+| Kullanıcı | Menü kapsamı |
+| :--- | :--- |
+| Ziyaretçi | Ana sayfa, Hakkımızda, Kayıt ol, Giriş yap. |
+| Aktif fakat topluluk rolü olmayan hesap | Ana sayfa, Mezunlar, Duyurular, İş ilanları, Hakkımızda, Hesabım, POST Çıkış yap; bağlı profili varsa Başvurularım. |
+| Öğrenci | Ortak oturum menüsüne Mezunlar, Duyurular, İş ilanları ve kişisel Başvurularım eklenir. |
+| Mezun | Öğrenci gezinmesine kişisel İlanlarım eklenir. |
+| Akademisyen | Temel oturum menüsüne Duyurularım eklenir; bağlı profil ile Başvurularım da kullanılabilir. |
+| Yönetici | Ortak oturum menüsüne üye modülleri, global Başvurular ve Yönetim paneli; alt menüye API belgeleri eklenir. |
+
+Kişisel ilan/başvuru/duyuru bağlantıları `/account/` altındaki sabit adresleri kullanır; sahiplik oturumdaki hesabın profilinden belirlenir. Profil eşleşmesi olmayan hesaplarda bu bağlantılar gizlenir. Temel okuma ve Başvurularım bağlantıları grup/onay gerektirmez. `requested_role` alanı yayınlama/yönetim menülerini açmaz; bilinmeyen gruplar ek yetki sağlamaz. Çoklu topluluk rolleri tekrarsız birleşir; yönetici menüsü global yönetim bağlantılarına öncelik verir. Yönetici erişimi mevcut aktif hesap + staff + ADMIN/superuser kuralını kullanır.
+
+Görünür menü öğelerinin uygun olanları ana sayfa bölüm kartlarına dönüşür. Ziyaretçide ana eylem kayıt, aktif hesapta ilanlar, yöneticide yönetim panelidir. Aktif sayfa kişisel/iç içe rotalar dahil `aria-current` ile gösterilir; çıkış formu CSRF korumalı POST kullanır. Menüdeki API belgeleri bağlantısı yöneticilere görünür; mevcut public dokümantasyon rotası korunur.
+
+Navigasyon salt okunurdur; grup/rol atamaz ve veritabanı migration'ı gerektirmez. Menü filtreleme, sunucu yetkilendirmesinin yerine geçmez. 14 yeni test ziyaretçi, onay bekleyen, öğrenci, mezun, akademisyen, yönetici, çoklu rol, profil eksikliği, rol değişimi, kişisel URL'ler ve aktif sayfa davranışlarını doğrular.
+
+
+## 15. Kullanıcıya Özel Sayfalar
+
+Kişisel işlemleri `core/controllers/user_space_controller.py`, alan doğrulamasını `core/account_forms.py`, rol ve sahiplik kurallarını `core/services/user_space_service.py` yürütür. `account_navigation`, gerçek grup üyeliklerine göre hesap sekmelerini üretir. Şablonlar `templates/account/` ve `templates/portal/` altındadır; ortak `account.css` mobilde tek sütuna geçer.
+
+| Rota | İşlem ve yetki |
+| --- | --- |
+| `/account/` | Aktif hesap: kendi profil/üyelik durumu ve rolüne uygun istatistikler. |
+| `/account/profile/` | GET/POST; yalnızca ad, doğum tarihi, şehir ve okul. Profil yoksa hesaba yeni profil bağlanır. |
+| `/account/security/` | GET/POST; mevcut şifre ve Django parola doğrulaması; oturum korunur. |
+| `/account/applications/` ve `/<id>/` | Bağlı profili olan aktif hesap: kendi liste/detayı; PENDING CV/ön yazı düzenleme; PENDING/IN_REVIEW geri çekme. |
+| `/jobs/<id>/apply/` | Bağlı profili olan aktif hesap: açık ilana kendi adına zorunlu PENDING başvuru. |
+| `/account/jobs/`, `/create/`, `/<id>/edit/` | ALUMNI: yalnızca kendi ilanları. |
+| `/account/jobs/<id>/close/` | POST; yayından kaldırma, başvurular korunur. |
+| `/account/jobs/<id>/applications/` ve `/<application_id>/review/` | İlan sahibi: başvuranın CV/ön yazısını okur; POST ile inceleme/kabul/red yapar. |
+| `/account/announcements/`, `/create/`, `/<id>/edit/`, `/<id>/archive/` | ACADEMIC: gerçek author_user FK’sine bağlı duyuruları oluşturur/düzenler; POST arşivleme. |
+
+Başka sahibin ID’si kişisel sorguda bulunmaz ve `404` döner. Rol veya gerekli profil yoksa `403` döner. Eski kişisel nested GET rotaları aynı kayıt sahipliğiyle yeni sayfalara yönlenir. Eski Web yazma işlemleri ve tüm iş API alias’ları yalnızca yöneticiye açıktır. Üye rehberinde doğum tarihi ve hesap bilgisi; başka adaylara ait başvurularda CV/ön yazı gösterilmez.
+
+`0007_announcement_owner` eski duyurulara otomatik sahip atamaz. Akademisyen kendi adı `author` metninde geçse bile eski kaydı sahiplenemez. Kişisel alan silme yerine yayından kaldırma, arşivleme ve geri çekme kullanır. 41 kişisel sayfa testi aktör, grup, sahiplik, özel alanlar, durum geçişleri, eski rota erişimi, yönetim API kısıtı, parola, CSRF ve rolü henüz onaylanmamış hesapların güvenli erişimini doğrular.

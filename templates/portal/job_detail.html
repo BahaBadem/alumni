@@ -1,0 +1,7 @@
+{% extends "portal/base.html" %}
+{% block title %}{{ job.title }}{% endblock %}
+{% block portal_heading %}{{ job.title }}{% endblock %}
+{% block portal_intro %}{{ job.company_name }} · {{ job.get_employment_type_display }}{% endblock %}
+{% block portal_content %}
+    <article class="card personal-record"><p>{{ job.location|default:"Konum belirtilmedi" }}{% if job.deadline %} · Son başvuru {{ job.deadline|date:"d.m.Y" }}{% endif %}</p><h2>Pozisyon hakkında</h2><div class="readable-content">{{ job.description|default:"Ayrıntılı bilgi için iletişim adresini kullanabilirsin."|linebreaksbr }}</div>{% if job.salary_range %}<p>Ücret aralığı: {{ job.salary_range }}</p>{% endif %}<p>İletişim: {{ job.contact_email }}</p>{% if job.application_url %}<p><a href="{{ job.application_url }}" target="_blank" rel="noopener noreferrer">Şirketin başvuru sayfası</a></p>{% endif %}<div class="account-links">{% if existing_application %}<a class="btn" href="{% url 'my_application_detail' existing_application.pk %}">Başvurumu görüntüle</a>{% elif can_apply %}<a class="btn" href="{% url 'apply_to_job' job.pk %}">Bu ilana başvur</a>{% elif not profile %}<a class="btn" href="{% url 'account_profile' %}">Başvurmak için profilini tamamla</a>{% endif %}<a href="{% url 'jobs_page' %}">İlanlara dön</a></div></article>
+{% endblock %}

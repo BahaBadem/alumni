@@ -1,0 +1,3 @@
+{% for item in footer_navigation_items %}
+    <a href="{{ item.url }}"{% if item.active %} aria-current="page"{% endif %}>{{ item.label }}</a>
+{% endfor %}

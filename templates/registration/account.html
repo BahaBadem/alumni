@@ -1,0 +1,39 @@
+{% extends "account/base.html" %}
+{% block account_heading %}Merhaba, {% if profile %}{{ profile.name }}{% else %}{{ user.get_username }}{% endif %}.{% endblock %}
+{% block account_intro %}Hesabının ve sana ait kayıtların güncel durumu.{% endblock %}
+{% block account_content %}
+    <div class="account-layout">
+        <section class="card">
+            <div class="panel-title"><h2>Hesap bilgilerin</h2><a href="{% url 'account_profile' %}">Profili düzenle</a></div>
+            <dl class="account-details">
+                <div><dt>Kullanıcı adı</dt><dd>{{ user.get_username }}</dd></div>
+                <div><dt>E-posta</dt><dd>{{ user.email|default:"Belirtilmedi" }}</dd></div>
+                {% if profile %}
+                    <div><dt>Ad soyad</dt><dd>{{ profile.name }}</dd></div>
+                    <div><dt>Üniversite</dt><dd>{{ profile.school }}</dd></div>
+                    <div><dt>Şehir</dt><dd>{{ profile.city }}</dd></div>
+                    <div><dt>Doğum tarihi</dt><dd>{{ profile.birth_date|date:"d.m.Y" }}</dd></div>
+                {% else %}<div><dt>Profilin</dt><dd><a href="{% url 'account_profile' %}">Profil bilgilerini tamamla</a></dd></div>{% endif %}
+            </dl>
+        </section>
+        <section class="card membership-status">
+            <div class="panel-title"><h2>Üyelik durumun</h2></div>
+            {% if can_access_admin %}
+                <span class="membership-badge">Yönetici</span><h3>Yönetim panelin hazır.</h3><p>Üyelik taleplerini ve portal içeriklerini yönetebilirsin.</p>
+                <div class="account-links"><a class="btn" href="{% url 'admin:index' %}">Yönetim panelini aç</a></div>
+            {% elif role_names %}<span class="membership-badge">Aktif üye</span><h3>Topluluğa hoş geldin.</h3><p>Üyeliğin: {{ role_names|join:", " }}.</p>
+            {% elif profile.membership_status == 'PENDING' %}<span class="membership-badge">Onay bekliyor</span><h3>Topluluğa ilk adım tamam.</h3><p>{{ profile.get_requested_role_display }} üyelik talebin değerlendiriliyor. Bu sırada duyuruları, mezunları ve açık ilanları görebilir, kendi adına başvuru yapabilirsin.</p>
+            {% elif profile.membership_status == 'REJECTED' %}<span class="membership-badge">Onaylanmadı</span><h3>Üyelik talebin onaylanmadı.</h3><p>Bilgilerinle ilgili bir düzeltme gerekiyorsa portal yöneticisiyle iletişime geçebilirsin.</p>
+            {% else %}<h3>Üyelik eşleştirmesi bekleniyor.</h3><p>Profilini tamamlayabilir ve üyelik için portal yöneticisiyle iletişime geçebilirsin.</p>{% endif %}
+            <div class="account-links"><a href="{% url 'account_security' %}">Şifre ve güvenlik</a></div>
+        </section>
+    </div>
+    {% if profile %}
+        <div class="personal-stats">
+            {% if is_candidate %}<a href="{% url 'my_applications' %}"><span>Başvurularım</span><strong>{{ application_count }}</strong></a>{% endif %}
+            {% if is_alumni %}<a href="{% url 'my_jobs' %}"><span>İlanlarım</span><strong>{{ job_count }}</strong></a>{% endif %}
+            {% if is_academic %}<a href="{% url 'my_announcements' %}"><span>Duyurularım</span><strong>{{ announcement_count }}</strong></a>{% endif %}
+        </div>
+        {% if recent_applications %}<section class="card personal-section"><div class="panel-title"><h2>Son başvuruların</h2></div>{% for application in recent_applications %}<div class="compact-row"><a href="{% url 'my_application_detail' application.pk %}">{{ application.job.title }}</a><span>{{ application.get_status_display }}</span></div>{% endfor %}</section>{% endif %}
+    {% endif %}
+{% endblock %}

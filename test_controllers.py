@@ -4,7 +4,8 @@ Hem In-Memory hem de Django HTTP Request/Response senaryolarını test eder.
 """
 
 import unittest
-from django.test import RequestFactory
+from django.test import RequestFactory, TestCase
+from django.contrib.auth import get_user_model
 from django.conf import settings
 import os
 import django
@@ -16,13 +17,27 @@ django.setup()
 from core.controllers.user_controller import UserController
 from core.controllers.api_user_controller import ApiUserController
 import user as in_memory_service
+from core.services.admin_service import ensure_admin_group
 
 
-class ControllersUnitTestCase(unittest.TestCase):
+class AuthenticatedRequestFactory(RequestFactory):
+    def __init__(self, account):
+        super().__init__()
+        self.account = account
+
+    def request(self, **request):
+        result = super().request(**request)
+        result.user = self.account
+        return result
+
+
+class ControllersUnitTestCase(TestCase):
     """UserController ve ApiUserController doğrudan birim testleri."""
 
     def setUp(self):
-        self.factory = RequestFactory()
+        account = get_user_model().objects.create_user(username='controller-admin', is_staff=True)
+        account.groups.add(ensure_admin_group())
+        self.factory = AuthenticatedRequestFactory(account)
         in_memory_service.clear_storage()
         # In-Memory modunda çalışan controller örnekleri
         self.web_controller = UserController(use_in_memory=True)

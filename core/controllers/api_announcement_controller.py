@@ -14,7 +14,6 @@ import json
 from urllib.parse import parse_qs
 from typing import Optional, Dict, Any
 from django.http import HttpRequest, JsonResponse, HttpResponseNotAllowed
-from django.views.decorators.csrf import csrf_exempt
 
 # Veritabanı ve In-Memory Servis Katmanları
 from core.services import announcement_service as db_service
@@ -25,6 +24,8 @@ from announcement_model import AnnouncementValidationError, AnnouncementNotFound
 def extract_json_payload(request: HttpRequest) -> Optional[Dict[str, Any]]:
     """İstekten JSON gövdesini veya form verisini ayıklar."""
     content_type = request.content_type or ""
+    if request.method == "POST" and content_type in ("multipart/form-data", "application/x-www-form-urlencoded"):
+        return request.POST.dict()
     if "application/json" in content_type or (request.body and request.body.strip().startswith(b"{")):
         try:
             return json.loads(request.body.decode("utf-8"))
@@ -273,4 +274,4 @@ class ApiAnnouncementController:
             self = cls(use_in_memory=use_in_memory, **initkwargs)
             return self.dispatch(request, *args, **kwargs)
         view.view_class = cls
-        return csrf_exempt(view)
+        return view

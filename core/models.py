@@ -1,3 +1,4 @@
+from django.conf import settings
 from django.db import models
 from django.db.models.functions import Length
 from django.db.models.lookups import LessThanOrEqual
@@ -12,6 +13,33 @@ class UserProfile(models.Model):
     Alumni Portal kullanıcı kayıt modeli.
     İsim, doğum tarihi, şehir ve okul bilgilerini saklar.
     """
+    class MembershipRole(models.TextChoices):
+        STUDENT = 'STUDENT', 'Öğrenci'
+        ALUMNI = 'ALUMNI', 'Mezun'
+        ACADEMIC = 'ACADEMIC', 'Akademisyen'
+
+    class MembershipStatus(models.TextChoices):
+        NONE = 'NONE', 'Üyelik talebi yok'
+        PENDING = 'PENDING', 'Onay bekliyor'
+        APPROVED = 'APPROVED', 'Onaylandı'
+        REJECTED = 'REJECTED', 'Onaylanmadı'
+
+    auth_user = models.OneToOneField(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='portal_profile',
+        verbose_name="Giriş Hesabı",
+    )
+    requested_role = models.CharField(
+        max_length=10, choices=MembershipRole.choices, blank=True, default='',
+        verbose_name="Talep Edilen Üyelik",
+    )
+    membership_status = models.CharField(
+        max_length=10, choices=MembershipStatus.choices, default=MembershipStatus.NONE,
+        verbose_name="Üyelik Durumu",
+    )
     name = models.CharField(max_length=150, verbose_name="İsim")
     birth_date = models.DateField(verbose_name="Doğum Tarihi")
     city = models.CharField(max_length=100, verbose_name="Şehir")
@@ -22,6 +50,7 @@ class UserProfile(models.Model):
         ordering = ['-created_at']
         verbose_name = "Kullanıcı Profili"
         verbose_name_plural = "Kullanıcı Profilleri"
+        permissions = [('approve_membership', 'Can approve portal memberships')]
 
     def __str__(self):
         return f"{self.name} ({self.school})"
@@ -48,6 +77,10 @@ class Announcement(models.Model):
     Alumni Portal Duyuru modeli (Django ORM).
     Başlık, içerik, yayınlayan birim/yazar, kategori ve aktiflik durumunu saklar.
     """
+    author_user = models.ForeignKey(
+        UserProfile, on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='announcements', verbose_name='Duyuru Sahibi',
+    )
     title = models.CharField(max_length=200, verbose_name="Duyuru Başlığı")
     content = models.TextField(verbose_name="Duyuru İçeriği")
     author = models.CharField(max_length=100, default="Mezunlar Koordinatörlüğü", verbose_name="Yayınlayan")
