@@ -299,7 +299,11 @@ if MAILTRAP_ENABLED:
             },
         },
     }
-else:
+elif DEBUG:
     MAILERS = {
         'default': {'BACKEND': 'django.core.mail.backends.console.EmailBackend'},
     }
+else:
+    # Demo ortamında e-posta kapalı: mesajları loglara yazma veya teslim edilmiş sayma.
+    # Bildirim servisleri MAILTRAP_ENABLED=False iken gönderim yapmaz.
+    MAILERS = {}

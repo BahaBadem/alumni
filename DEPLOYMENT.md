@@ -73,6 +73,11 @@ Render Environment'a eklenir; fotoğraflar bu serviste kalıcı saklanır.
 Mevcut Mailtrap bağlantısı Sandbox içindir: e-postaları gerçek alıcılara iletmez.
 Gerçek kullanıcılara parola sıfırlama e-postası için gerçek gönderim entegrasyonu gerekir.
 
+`MAILTRAP_ENABLED=False` olduğunda canlı ortamda hiçbir e-posta backend'i tanımlanmaz;
+bildirim servisleri gönderim yapmaz. `check --deploy` bu durumda `mail.W001`
+uyarısı gösterebilir. Bu, demoda e-postanın kapalı olduğunu belirtir; yayın engelleyen
+`mail.E001` hatası değildir. Yerel geliştirmede konsol backend'i kullanılmaya devam eder.
+
 ## 4. İlk yayın ve otomatik güncelleme
 
 1. Bu dosyaları ve ayar değişikliklerini commit edip `main` dalına push edin.

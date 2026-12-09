@@ -5,8 +5,12 @@ from pathlib import Path
 import runpy
 from unittest.mock import patch
 
+from django.core.checks import ERROR, Tags, run_checks
 from django.core.exceptions import ImproperlyConfigured
-from django.test import SimpleTestCase
+from django.core.mail import MailerDoesNotExist, mailers
+from django.test import SimpleTestCase, override_settings
+
+from core.services.notification_service import send_welcome_email
 
 
 class DeploymentConfigurationTests(SimpleTestCase):
@@ -44,3 +48,12 @@ class DeploymentConfigurationTests(SimpleTestCase):
     def test_production_refuses_wildcard_hosts(self):
         with self.assertRaisesMessage(ImproperlyConfigured, 'ALLOWED_HOSTS'):
             self.load_settings(ALLOWED_HOSTS='*')
+
+    def test_production_with_disabled_email_passes_mail_checks_without_sending(self):
+        configured = self.load_settings(MAILTRAP_ENABLED='False')
+        with override_settings(MAILERS=configured['MAILERS'], MAILTRAP_ENABLED=False):
+            issues = run_checks(tags=[Tags.mail], include_deployment_checks=True)
+            self.assertFalse([issue for issue in issues if issue.level >= ERROR], issues)
+            self.assertFalse(send_welcome_email(name='Demo', email='demo@example.com'))
+            with self.assertRaises(MailerDoesNotExist):
+                mailers.create_connection('default')
