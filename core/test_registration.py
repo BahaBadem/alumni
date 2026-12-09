@@ -170,6 +170,16 @@ class MembershipReviewTestCase(TestCase):
         self.assertEqual(profile.membership_status, 'REJECTED')
         self.assertFalse(self.member.groups.exists())
 
+    def test_profile_without_account_cannot_be_reviewed(self):
+        profile = self.member.portal_profile
+        profile.auth_user = None
+        profile.save(update_fields=['auth_user'])
+        with self.assertRaisesMessage(ValidationError, 'aktif bir giriş hesabı'):
+            review_membership(profile_id=profile.pk, actor=self.reviewer, approve=True)
+        profile.refresh_from_db()
+        self.assertEqual(profile.membership_status, 'PENDING')
+        self.assertFalse(self.member.groups.exists())
+
     def test_member_cannot_approve_own_role(self):
         with self.assertRaises(PermissionDenied):
             review_membership(profile_id=self.member.portal_profile.pk, actor=self.member, approve=True)

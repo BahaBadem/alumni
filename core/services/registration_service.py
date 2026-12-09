@@ -77,7 +77,8 @@ def register_account(*, name, email, birth_date, city, school, requested_role, p
 def review_membership(*, profile_id, actor, approve):
     if not actor.is_active or not actor.has_perm('core.approve_membership'):
         raise PermissionDenied
-    profile = UserProfile.objects.select_for_update().select_related('auth_user').get(pk=profile_id)
+    # auth_user nullable olduğu için PostgreSQL'de yalnızca profil satırını kilitle.
+    profile = UserProfile.objects.select_for_update(of=('self',)).select_related('auth_user').get(pk=profile_id)
     if profile.membership_status != UserProfile.MembershipStatus.PENDING:
         raise ValidationError('Yalnızca onay bekleyen üyelik talepleri değerlendirilebilir.')
     if not profile.auth_user_id or not profile.auth_user.is_active:
