@@ -65,6 +65,13 @@ Projede **Domain-Driven Design (DDD)** ilkeleri, **Temiz MVC mimarisi**, **kalı
 - Marka paleti, tipografi ve Hakkımızda sayfasındaki kart hareketleri. [brand.md](./brand.md)
 - Dell 1996 esintili arayüz için renkler, yerleşim ve bileşen kuralları. [DESIGN.md](./DESIGN.md)
 
+## Render ile Canlı Yayın ve CI/CD
+
+Render kurulumu, ortam değişkenleri, PostgreSQL bağlantısı ve otomatik yayın adımları
+[DEPLOYMENT.md](./DEPLOYMENT.md) dosyasındadır. GitHub Actions akışı `main` push'larında
+ve bu dala açılan pull request'lerde testleri çalıştırır. Render'da **After CI Checks Pass**
+seçildiğinde başarılı kontrollerden sonra yeni sürüm otomatik yayınlanır.
+
 ## Auth (Kimlik Doğrulama ve Yetkilendirme)
 
 Auth altyapısı Django'nun kullanıcı, grup, izin ve session sistemini kullanır. Giriş bilgileri Django kullanıcı hesabında, topluluk bilgileri `UserProfile` modelinde tutulur; `auth_user` OneToOne ilişkisi bir hesabı en fazla bir profile bağlar. Şifreler Django tarafından özetlenerek saklanır. Tarayıcı ve yönetim API'leri session çereziyle çalışır.

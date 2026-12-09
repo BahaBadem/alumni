@@ -13,12 +13,14 @@ https://docs.djangoproject.com/en/6.1/ref/settings/
 import os
 from pathlib import Path
 
+from django.core.exceptions import ImproperlyConfigured
+
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
 
 # .env dosyasını harici kütüphane bağımlılığı olmaksızın güvenle yükle
 _env_file = BASE_DIR / '.env'
-if _env_file.exists():
+if _env_file.exists() and os.environ.get('DJANGO_LOAD_DOTENV', 'True').lower() in ('true', '1', 'yes'):
     try:
         with open(_env_file, 'r', encoding='utf-8') as _f:
             for _line in _f:
@@ -37,22 +39,44 @@ if _env_file.exists():
 # Quick-start development settings - unsuitable for production
 # See https://docs.djangoproject.com/en/6.1/howto/deployment/checklist/
 
-# SECURITY WARNING: keep the secret key used in production secret!
-SECRET_KEY = os.environ.get(
-    'SECRET_KEY',
-    'django-insecure-rp$0+t_qtgg&gxgmx)hnim=tce(t-jdu%qzr(4k%s1ef#@++33'
-)
+IS_RENDER = os.environ.get('RENDER', '').lower() == 'true'
+DEBUG = os.environ.get('DEBUG', 'False' if IS_RENDER else 'True').lower() in ('true', '1', 'yes')
+if IS_RENDER and DEBUG:
+    raise ImproperlyConfigured('Render üzerinde DEBUG=False olmalıdır.')
 
-# SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = os.environ.get('DEBUG', 'True').lower() in ('true', '1', 'yes')
+SECRET_KEY = os.environ.get('SECRET_KEY', '')
+if not SECRET_KEY:
+    if not DEBUG:
+        raise ImproperlyConfigured('Canlı ortamda SECRET_KEY tanımlanmalıdır.')
+    SECRET_KEY = 'django-insecure-local-development-only'
+if not DEBUG and SECRET_KEY.startswith('django-insecure-'):
+    raise ImproperlyConfigured('Canlı ortamda yeni ve gizli bir SECRET_KEY kullanılmalıdır.')
 
-_allowed_hosts_str = os.environ.get('ALLOWED_HOSTS', '*')
-if _allowed_hosts_str == '*':
-    ALLOWED_HOSTS = ['*']
-else:
-    ALLOWED_HOSTS = [h.strip() for h in _allowed_hosts_str.split(',') if h.strip()]
-if 'testserver' not in ALLOWED_HOSTS and '*' not in ALLOWED_HOSTS:
+_render_hostname = os.environ.get('RENDER_EXTERNAL_HOSTNAME', '').strip()
+_allowed_hosts_str = os.environ.get('ALLOWED_HOSTS', 'localhost,127.0.0.1,[::1]' if DEBUG else '')
+ALLOWED_HOSTS = [h.strip() for h in _allowed_hosts_str.split(',') if h.strip()]
+if _render_hostname and _render_hostname not in ALLOWED_HOSTS:
+    ALLOWED_HOSTS.append(_render_hostname)
+if not DEBUG and (not ALLOWED_HOSTS or '*' in ALLOWED_HOSTS):
+    raise ImproperlyConfigured('Canlı ortamda ALLOWED_HOSTS açık alan adları içermelidir.')
+if DEBUG and 'testserver' not in ALLOWED_HOSTS and '*' not in ALLOWED_HOSTS:
     ALLOWED_HOSTS.append('testserver')
+
+CSRF_TRUSTED_ORIGINS = [
+    origin.strip() for origin in os.environ.get('CSRF_TRUSTED_ORIGINS', '').split(',') if origin.strip()
+]
+if _render_hostname:
+    CSRF_TRUSTED_ORIGINS.append(f'https://{_render_hostname}')
+
+# Render, HTTPS bağlantılarını uygulamaya bir ters proxy üzerinden iletir.
+if IS_RENDER:
+    SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
+SECURE_SSL_REDIRECT = not DEBUG
+SECURE_REDIRECT_EXEMPT = [r'^api/health/$']
+SESSION_COOKIE_SECURE = not DEBUG
+CSRF_COOKIE_SECURE = not DEBUG
+SECURE_HSTS_SECONDS = 3600 if not DEBUG else 0
+SECURE_HSTS_INCLUDE_SUBDOMAINS = not DEBUG
 
 
 # Application definition
@@ -80,6 +104,11 @@ MIDDLEWARE = [
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
     'core.middleware.handle_not_found',
 ]
+if not DEBUG:
+    MIDDLEWARE.insert(
+        MIDDLEWARE.index('django.middleware.security.SecurityMiddleware') + 1,
+        'whitenoise.middleware.WhiteNoiseMiddleware',
+    )
 
 _log_dir = BASE_DIR / 'logs'
 _log_dir.mkdir(exist_ok=True)
@@ -160,21 +189,16 @@ WSGI_APPLICATION = 'core.wsgi.application'
 # Database
 # https://docs.djangoproject.com/en/6.1/ref/settings/#databases
 
+DATABASE_URL = os.environ.get('DATABASE_URL', '').strip()
 DB_ENGINE = os.environ.get('DB_ENGINE', '').strip()
 
-_has_postgres_driver = False
-if DB_ENGINE == 'django.db.backends.postgresql' or ('POSTGRES_DB' in os.environ and DB_ENGINE != 'django.db.backends.sqlite3'):
-    try:
-        import psycopg2  # noqa: F401
-        _has_postgres_driver = True
-    except ImportError:
-        try:
-            import psycopg  # noqa: F401
-            _has_postgres_driver = True
-        except ImportError:
-            _has_postgres_driver = False
+if DATABASE_URL:
+    import dj_database_url
 
-if _has_postgres_driver:
+    DATABASES = {'default': dj_database_url.parse(
+        DATABASE_URL, conn_max_age=60, conn_health_checks=True,
+    )}
+elif DB_ENGINE == 'django.db.backends.postgresql' or ('POSTGRES_DB' in os.environ and DB_ENGINE != 'django.db.backends.sqlite3'):
     DATABASES = {
         'default': {
             'ENGINE': 'django.db.backends.postgresql',
@@ -185,6 +209,7 @@ if _has_postgres_driver:
             'PORT': os.environ.get('DB_PORT', '5432'),
         }
     }
+
 else:
     DATABASES = {
         'default': {
@@ -192,6 +217,9 @@ else:
             'NAME': BASE_DIR / 'db.sqlite3',
         }
     }
+
+if IS_RENDER and DATABASES['default']['ENGINE'] != 'django.db.backends.postgresql':
+    raise ImproperlyConfigured('Render üzerinde kalıcı PostgreSQL için DATABASE_URL tanımlanmalıdır.')
 
 
 # Password validation
@@ -226,7 +254,10 @@ USE_TZ = True
 
 LOGIN_URL = 'login'
 LOGIN_REDIRECT_URL = 'account'
-PUBLIC_SITE_URL = os.environ.get('PUBLIC_SITE_URL', 'http://127.0.0.1:8000').strip().rstrip('/')
+PUBLIC_SITE_URL = os.environ.get(
+    'PUBLIC_SITE_URL',
+    f'https://{_render_hostname}' if _render_hostname else 'http://127.0.0.1:8000',
+).strip().rstrip('/')
 PASSWORD_RESET_TIMEOUT = 3600
 CLOUDINARY_ENABLED = os.environ.get('CLOUDINARY_ENABLED', 'False').lower() in ('true', '1', 'yes')
 CLOUDINARY_CLOUD_NAME = os.environ.get('CLOUDINARY_CLOUD_NAME', '').strip()
@@ -239,8 +270,16 @@ CSRF_FAILURE_VIEW = 'core.middleware.csrf_failure'
 # Static files (CSS, JavaScript, Images)
 # https://docs.djangoproject.com/en/6.1/howto/static-files/
 
-STATIC_URL = 'static/'
+STATIC_URL = '/static/'
 STATICFILES_DIRS = [BASE_DIR / 'static']
+STATIC_ROOT = BASE_DIR / 'staticfiles'
+STORAGES = {
+    'default': {'BACKEND': 'django.core.files.storage.FileSystemStorage'},
+    'staticfiles': {
+        'BACKEND': 'django.contrib.staticfiles.storage.StaticFilesStorage' if DEBUG else
+        'whitenoise.storage.CompressedManifestStaticFilesStorage',
+    },
+}
 
 
 # Email

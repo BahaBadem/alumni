@@ -17,6 +17,8 @@ env/
 local_settings.py
 db.sqlite3
 db.sqlite3-journal
+*.sqlite3.backup
+staticfiles/
 media/
 
 # IDE / OS
